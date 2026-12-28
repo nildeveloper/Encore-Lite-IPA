@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - name: Check out the selected commit
@@ -22,6 +22,7 @@ jobs:
       - name: Prepare the pinned Encore-Lite components
         run: |
           set -euo pipefail
+          uname -m
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           curl --fail --silent --show-error --location --retry 3 --max-time 120 --proto '=https' \
