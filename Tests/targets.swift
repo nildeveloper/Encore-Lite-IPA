@@ -1,0 +1,178 @@
+// Host checks use an in-memory test double. No output app is run.
+import Foundation
+
+@main
+struct TargetTests {
+    static let fm = FileManager.default
+    static let swift = "/usr/lib/swift/libswiftCore.dylib"
+    static let observation = "/usr/lib/swift/libswiftObservation.dylib"
+
+    // Enough load commands to exercise both regular and version-specific provider selection.
+    static func fixture() -> Data {
+        var data = Data(count: 4096)
+        func put(_ offset: Int, _ value: UInt32) {
+            var v = value.littleEndian
+            withUnsafeBytes(of: &v) { data.replaceSubrange(offset..<offset + 4, with: $0) }
+        }
+        func string(_ offset: Int, _ name: String) {
+            data.replaceSubrange(offset..<offset + name.utf8.count, with: name.utf8)
+        }
+        let libraries = [swift, observation, "/usr/lib/swift/libswiftSynchronization.dylib",
+                         "/System/Library/Frameworks/ImagePlayground.framework/ImagePlayground",
+                         "/System/Library/Frameworks/ContactProvider.framework/ContactProvider"]
+        put(0, 0xfeedfacf); put(4, 0x0100000c); put(12, 2)
+        put(16, UInt32(libraries.count + 2))
+        var at = 32
+        for name in libraries {
+            put(at, 12); put(at + 4, 112); put(at + 8, 24); string(at + 24, name)
+            at += 112
+        }
+        put(at, 0x32); put(at + 4, 24); put(at + 8, 2); put(at + 12, 0x110200)
+        at += 24
+        put(at, 0x80000034); put(at + 4, 16); put(at + 8, 2048); put(at + 12, 1024)
+        put(20, UInt32(at + 16 - 32))
+        let names = ["_swift_getGenericMetadata", "_swift_getWitnessTable", "_swift_getTypeByMangledNameInContext2"]
+        put(2056, 32); put(2060, 128); put(2064, UInt32(names.count)); put(2068, 1)
+        for (i, name) in names.enumerated() {
+            put(2080 + 4 * i, UInt32((i * 80) << 9) | 1)
+            string(2176 + 80 * i, name)
+        }
+        return data
+    }
+
+    static func bundleTests(_ root: URL, target: ExportTarget) throws {
+        let app = root.appendingPathComponent("Metadata.app")
+        func bundle(_ rel: String, _ properties: [String: Any]) throws {
+            let folder = app.appendingPathComponent(rel)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            let data = try PropertyListSerialization.data(fromPropertyList: properties, format: .xml, options: 0)
+            try data.write(to: folder.appendingPathComponent("Info.plist"))
+        }
+        try bundle(".", ["CFBundleIdentifier":"local.fixture", "CFBundleExecutable":"Test",
+                         "MinimumOSVersion":"18.0", "UISupportedDevices":["fixture-model"]])
+        let widget = "PlugIns/Widget.appex", other = "Extensions/Other.appex"
+        try bundle(widget, ["NSExtension":["NSExtensionPointIdentifier":"com.apple.widgetkit-extension"],
+                            "UISupportedDevices":["fixture-model"], "MinimumOSVersion":"15.0"])
+        try bundle(other, ["NSExtension":["NSExtensionPointIdentifier":""], "MinimumOSVersion":"18.0",
+                           "EncoreMinimumOSVersion":"19.0", "EXAppExtensionAttributes":["EXExtensionPointIdentifier":"custom.data"]])
+        try bundle("PlugIns/Invalid.appex", [:])
+        try bundle("Extensions/Removed.appex",
+                   ["EXAppExtensionAttributes":["EXExtensionPointIdentifier":"com.apple.financekit.background-delivery"]])
+        for path in ["SC_Info", "PlugIns/Widget.appex/SC_Info", "Frameworks/Example.framework/_CodeSignature", "Watch"] {
+            try fm.createDirectory(at: app.appendingPathComponent(path), withIntermediateDirectories: true)
+        }
+        let (_, report) = try IPAJob.prepare(app, target: target)
+        let main = try IPAJob.readInfo(app)
+        precondition(main["MinimumOSVersion"] as? String == "17.3" && main["EncoreMinimumOSVersion"] as? String == "18.0")
+        let kept = try IPAJob.readInfo(app.appendingPathComponent(widget))
+        precondition(kept["MinimumOSVersion"] as? String == "15.0" && kept["UISupportedDevices"] == nil)
+        let modern = try IPAJob.readInfo(app.appendingPathComponent(other))
+        precondition(modern["MinimumOSVersion"] as? String == "17.3" && modern["EncoreMinimumOSVersion"] as? String == "19.0")
+        let statuses = report["extension_points"] as! [String:[String:String]]
+        precondition(statuses[other]?["status"] == "unverified" && statuses[widget]?["status"] == "unverified")
+        let xml = try Data(contentsOf: app.appendingPathComponent("Info.plist"))
+        precondition(main["UISupportedDevices"] == nil && xml.starts(with: "<?xml".utf8))
+        let paths = try fm.subpathsOfDirectory(atPath: app.path)
+        for name in ["SC_Info", "_CodeSignature", "Watch", "Invalid.appex", "Removed.appex"] {
+            precondition(!paths.contains { $0.hasSuffix(name) })
+        }
+        try ArchiveIO.checkSpace(512, available: (300 << 20) + 1024)
+        do {
+            try ArchiveIO.checkSpace(512, available: (300 << 20) + 1023)
+            preconditionFailure("disk space check did not fire")
+        } catch let error as JobError { precondition(error.message.contains("可用空间不足")) }
+        print("Bundle metadata, extension handling, nested cleanup and disk space checks OK")
+    }
+
+    static func main() throws {
+        let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        let manifest = try ComponentManifest.load()
+        let invalid = root.appendingPathComponent("bad-components")
+        let testTarget = try ExportTarget(version: "17.3.1", device: "fixture", build: "fixture")
+        for (hash, size) in [("invalid", manifest.archiveSize),
+                             (manifest.componentsHash, manifest.archiveSize - 1),
+                             (manifest.componentsHash, manifest.archiveSize + 1)] {
+            let bad = ComponentManifest(componentsHash: hash, packageVersion: manifest.packageVersion,
+                                        componentKeys: manifest.componentKeys, archiveSize: size)
+            do {
+                try bad.unpack(testTarget, into: invalid)
+                preconditionFailure("Incorrect component digest or size accepted")
+            } catch is JobError {
+                precondition(!fm.fileExists(atPath: invalid.path))
+            }
+        }
+        let leaked = try fm.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".zip") }
+        precondition(leaked.isEmpty)
+        print("Invalid component hashes and sizes rejected, temporary archives removed")
+        for (version, key) in [("16.0","16"), ("16.7.12","16"), ("17.0.3","17.0"),
+                               ("17.1.2","17.1"), ("17.2","17.2"), ("17.3.1","17.3")] {
+            let probe: [String: Any] = ["available":true, "machine":"test-device", "build":"test-build", "target":version]
+            let target = try manifest.target(from: probe)
+            precondition(target.key == key && target.version == version)
+            let job = root.appendingPathComponent(version)
+            let app = job.appendingPathComponent("Test.app")
+            let folder = job.appendingPathComponent("assets")
+            try fm.createDirectory(at: app, withIntermediateDirectories: true)
+            try manifest.unpack(target, into: folder)
+            let leftovers = try fm.contentsOfDirectory(atPath: job.path).filter { $0.hasSuffix(".zip") }
+            precondition(leftovers.isEmpty)
+            let unpacked = try fm.contentsOfDirectory(atPath: folder.path)
+            precondition(unpacked == [key])
+            if key == "16" { unsetenv("TEST_IOS17") } else { setenv("TEST_IOS17", "1", 1) }
+            let info: [String: Any] = ["CFBundleIdentifier":"local.fixture", "CFBundleExecutable":"Test",
+                                       "MinimumOSVersion":"18.0"]
+            let data = try PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0)
+            try data.write(to: app.appendingPathComponent("Info.plist"))
+            _ = try IPAJob.prepare(app, target: target)
+            let updated = try IPAJob.readInfo(app)
+            precondition(updated["MinimumOSVersion"] as? String == version.split(separator: ".").prefix(2).joined(separator: "."))
+            try fixture().write(to: app.appendingPathComponent("Test"))
+            let output = job.appendingPathComponent("result.ipa")
+            let details = ELBridge.process(app.path, executable: "Test", assets: folder.appendingPathComponent(key).path,
+                                           version: target.code, output: output.path) { _,_ in }
+            if let message = details["error"] as? String { throw JobError(message) }
+            try ArchiveIO.verify(output, app: app)
+            let names = Set(try fm.contentsOfDirectory(atPath: app.appendingPathComponent("Frameworks/e").path))
+            precondition(details["component_key"] as? String == key && names.contains("EncoreApps16.dylib"))
+            precondition(Set(details["embedded_libraries"] as! [String]) == names)
+            precondition((details["embedded_loads_checked"] as! Int) > 0)
+            let newer = details["newer_binary_minimums"] as! [String:String]
+            precondition((newer["Test"] != nil) == (target.code < 0x110200))
+            let lookups = details["swift_type_lookups"] as! [String:Any]
+            let routes = details["swift_pack_redirects"] as! Int
+            if key == "16" {
+                precondition(names.isSuperset(of: ["EncoreUIKit16.dylib", "libswiftObservation.dylib",
+                    "libswiftSynchronization.dylib", "ContactProvider", "ImagePlayground"]))
+                precondition(routes == 2)
+            } else {
+                precondition(!names.contains("EncoreUIKit16.dylib") && !names.contains("libswiftObservation.dylib"))
+                precondition(routes == 0 && lookups["version2_routed"] as? Int == 1)
+            }
+            if version == "16.0" {
+                let invalid = job.appendingPathComponent("invalid.ipa")
+                func reject(_ code: UInt32, _ reason: String) {
+                    let error = ELBridge.process(app.path, executable: "Test", assets: folder.appendingPathComponent(key).path,
+                                                 version: code, output: invalid.path) { _,_ in }
+                    precondition((error["error"] as? String)?.contains(reason) == true && !fm.fileExists(atPath: invalid.path))
+                }
+                reject(0x110000, "目标系统与兼容组件不匹配")
+                setenv("TEST_MISSING_EXPORT", "1", 1)
+                reject(target.code, "导出表自检未通过")
+                unsetenv("TEST_MISSING_EXPORT")
+            }
+            print("iOS \(version) -> \(key), \(names.count) embedded files, ZIP verified")
+        }
+        for invalid in ["15.8", "17.4", "18.0", "26.1", "17.3.1.2", "17..1", "16", "16.+1", "17.0000", "16.256"] {
+            precondition((try? ExportTarget(version: invalid, device: "a", build: "b")) == nil)
+        }
+        let failed: [String: Any] = ["available":false, "machine":"test-device", "build":"test-build",
+                                     "target":"17.3.1", "reason":"共享缓存不可用"]
+        do {
+            _ = try manifest.target(from: failed)
+            preconditionFailure("An unavailable device cache must stop the export")
+        } catch let error as JobError { precondition(error.message == "共享缓存不可用") }
+        precondition((try? manifest.target(from: ["available":true])) == nil)
+        try bundleTests(root, target: ExportTarget(version:"17.3.1", device:"test-device", build:"test-build"))
+        print("Unsupported targets and missing device cache correctly rejected")
+    }
+}

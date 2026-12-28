@@ -1,0 +1,48 @@
+# Local builds, package output and diagnostics
+/.build/
+/.theos/
+/build/
+/packages/
+/dist/
+/DerivedData/
+/diagnostics/
+/outputs/
+*.dSYM/
+*.log
+*.ips
+*.crash
+*.report.json
+*.partial
+
+# Generated from the upstream deb and local application data
+/Resources/Components.xz
+/Resources/Components.json
+*.deb
+*.ipa
+*.dylib
+*.tbd
+*.zip
+!/Tools/Theos/ZIPFoundation-0.9.19.zip
+
+# Signing and per-user configuration
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.p8
+*.pem
+*.cer
+*.key
+.env
+.env.*
+*.local.xcconfig
+
+# Xcode, SwiftPM, Python and macOS
+xcuserdata/
+*.xcuserstate
+*.xcarchive/
+.swiftpm/
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+._*

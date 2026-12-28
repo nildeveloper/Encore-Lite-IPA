@@ -1,0 +1,478 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		55196F344C5BD094E34B00CD /* App/ArchiveIO.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "App/ArchiveIO.swift";
+			name = "ArchiveIO.swift";
+			sourceTree = "<group>";
+		};
+		99582E4B2ABE2F5E8ED3EE58 /* ArchiveIO.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 55196F344C5BD094E34B00CD /* App/ArchiveIO.swift */;
+		};
+		CECBEFE29ECD848A3F6537C7 /* App/ContentView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "App/ContentView.swift";
+			name = "ContentView.swift";
+			sourceTree = "<group>";
+		};
+		91CE30564A67C373C9FC6001 /* ContentView.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = CECBEFE29ECD848A3F6537C7 /* App/ContentView.swift */;
+		};
+		2539861C8C5358B53F89C0DA /* App/EncoreIPAApp.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "App/EncoreIPAApp.swift";
+			name = "EncoreIPAApp.swift";
+			sourceTree = "<group>";
+		};
+		002473A2F48517CD47278BE2 /* EncoreIPAApp.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 2539861C8C5358B53F89C0DA /* App/EncoreIPAApp.swift */;
+		};
+		6A72CBFA85289AD20691AF85 /* App/IPAJob.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "App/IPAJob.swift";
+			name = "IPAJob.swift";
+			sourceTree = "<group>";
+		};
+		BE1398559AF3296D9196BFC0 /* IPAJob.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6A72CBFA85289AD20691AF85 /* App/IPAJob.swift */;
+		};
+		6A43A8143B4E73EF8276BB18 /* Native/Core/bytes.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Core/bytes.h";
+			name = "bytes.h";
+			sourceTree = "<group>";
+		};
+		84B9AC1AA251319FF8AFDBF1 /* Native/Core/exports.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			path = "Native/Core/exports.cpp";
+			name = "exports.cpp";
+			sourceTree = "<group>";
+		};
+		8B07839C458AFEA3DD2F197B /* exports.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 84B9AC1AA251319FF8AFDBF1 /* Native/Core/exports.cpp */;
+		};
+		A1C142C7EE27A6CF91FCF801 /* Native/Core/fixups.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			path = "Native/Core/fixups.cpp";
+			name = "fixups.cpp";
+			sourceTree = "<group>";
+		};
+		8DA9BD8D5A31EBDBFF6B0954 /* fixups.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = A1C142C7EE27A6CF91FCF801 /* Native/Core/fixups.cpp */;
+		};
+		9EC17B26A6AEDACA8D98CE73 /* Native/Core/ipa.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			path = "Native/Core/ipa.cpp";
+			name = "ipa.cpp";
+			sourceTree = "<group>";
+		};
+		1B9AE9E8D6FAFC61010FC70E /* ipa.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9EC17B26A6AEDACA8D98CE73 /* Native/Core/ipa.cpp */;
+		};
+		5BFB994DEDF8C2258A99F414 /* Native/Core/ipa.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Core/ipa.h";
+			name = "ipa.h";
+			sourceTree = "<group>";
+		};
+		43DE83EDFA11C89BA509CF75 /* Native/Core/metallib.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			path = "Native/Core/metallib.cpp";
+			name = "metallib.cpp";
+			sourceTree = "<group>";
+		};
+		61D9083D0BA872EF4B8AD04B /* metallib.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 43DE83EDFA11C89BA509CF75 /* Native/Core/metallib.cpp */;
+		};
+		B146FCF65B73626D193B93BC /* Native/Core/metallib.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Core/metallib.h";
+			name = "metallib.h";
+			sourceTree = "<group>";
+		};
+		7F092F4EE2F51583D2FC2F43 /* Native/Core/rewrite.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			path = "Native/Core/rewrite.cpp";
+			name = "rewrite.cpp";
+			sourceTree = "<group>";
+		};
+		C635E633149B9AC8264C99C0 /* rewrite.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 7F092F4EE2F51583D2FC2F43 /* Native/Core/rewrite.cpp */;
+		};
+		0459B468ABC24A2CFAFC2049 /* Native/Core/rewrite.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Core/rewrite.h";
+			name = "rewrite.h";
+			sourceTree = "<group>";
+		};
+		FA228514EA5EB8779621F834 /* Native/ELBridge.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/ELBridge.h";
+			name = "ELBridge.h";
+			sourceTree = "<group>";
+		};
+		F7E82082ECF68354E1252AEB /* Native/ELBridge.mm */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.objcpp;
+			path = "Native/ELBridge.mm";
+			name = "ELBridge.mm";
+			sourceTree = "<group>";
+		};
+		6B5CB5E07FAB31815217B7BD /* ELBridge.mm in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = F7E82082ECF68354E1252AEB /* Native/ELBridge.mm */;
+		};
+		9DC3BF8EDC6EEA21441DAB70 /* Native/Image.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			path = "Native/Image.cpp";
+			name = "Image.cpp";
+			sourceTree = "<group>";
+		};
+		EE9F12A70021C65D1ACD866D /* Image.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 9DC3BF8EDC6EEA21441DAB70 /* Native/Image.cpp */;
+		};
+		2E0E04567B5B39C9DDF8DBB7 /* Native/Image.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Image.h";
+			name = "Image.h";
+			sourceTree = "<group>";
+		};
+		832EFFA51E170BBE0BE58291 /* Native/Target.mm */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.objcpp;
+			path = "Native/Target.mm";
+			name = "Target.mm";
+			sourceTree = "<group>";
+		};
+		CB883FBC9D6EB445F3169D31 /* Target.mm in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 832EFFA51E170BBE0BE58291 /* Native/Target.mm */;
+		};
+		610578CB6EE905849B1792E1 /* Native/Target.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Target.h";
+			name = "Target.h";
+			sourceTree = "<group>";
+		};
+		10349A97CD2833442AB9D488 /* Resources/Components.xz */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = file;
+			path = "Resources/Components.xz";
+			name = "Components.xz";
+			sourceTree = "<group>";
+		};
+		D852ED6CD5FEF8E8B3539391 /* Components.xz in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 10349A97CD2833442AB9D488 /* Resources/Components.xz */;
+		};
+		CC39F1F90BD44E1B58F76BA7 /* Resources/Components.json */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.json;
+			path = "Resources/Components.json";
+			name = "Components.json";
+			sourceTree = "<group>";
+		};
+		9D6CD5507DAC42193C151051 /* Components.json in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = CC39F1F90BD44E1B58F76BA7 /* Resources/Components.json */;
+		};
+		790033AF475EA8C7548E9E7B /* Native/Review.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Review.h";
+			name = "Review.h";
+			sourceTree = "<group>";
+		};
+		DF40AFFB3289903923F8B6E4 /* Native/Bundle.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Bundle.h";
+			name = "Bundle.h";
+			sourceTree = "<group>";
+		};
+		C2083089F04AAAE1AA922316 /* Native/Official/Bundle.inc */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Official/Bundle.inc";
+			name = "Bundle.inc";
+			sourceTree = "<group>";
+		};
+		B33C3389B8422695517FF81C /* Native/Official/System.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Official/System.h";
+			name = "System.h";
+			sourceTree = "<group>";
+		};
+		5FAC19E5DEE7B39562261B5A /* Native/Official/SystemVersion.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Official/SystemVersion.h";
+			name = "SystemVersion.h";
+			sourceTree = "<group>";
+		};
+		115601F3E0D505D0B0AF12CD /* Native/Official/ios16/system.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Official/ios16/system.h";
+			name = "system.h";
+			sourceTree = "<group>";
+		};
+		190C55BA88A79AC970C64682 /* Native/Official/ios17/system.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Official/ios17/system.h";
+			name = "system.h";
+			sourceTree = "<group>";
+		};
+		D1F522FE75D2CB07040A81BE /* Tools/Theos/Resources/PrivacyInfo.xcprivacy */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xml;
+			path = "Tools/Theos/Resources/PrivacyInfo.xcprivacy";
+			name = "PrivacyInfo.xcprivacy";
+			sourceTree = "<group>";
+		};
+		C3D1CAC7E856584FA8967743 /* PrivacyInfo.xcprivacy in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = D1F522FE75D2CB07040A81BE /* Tools/Theos/Resources/PrivacyInfo.xcprivacy */;
+		};
+		E5CD8FD63CC0AE00420E1F01 /* Tools/Theos/Resources/ZIPFoundation-LICENSE.txt */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "Tools/Theos/Resources/ZIPFoundation-LICENSE.txt";
+			name = "ZIPFoundation-LICENSE.txt";
+			sourceTree = "<group>";
+		};
+		251E01FFC9FC45089FDD6DBE /* ZIPFoundation-LICENSE.txt in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = E5CD8FD63CC0AE00420E1F01 /* Tools/Theos/Resources/ZIPFoundation-LICENSE.txt */;
+		};
+		55323AA9ACF9E4B352D284A2 /* EncoreIPA.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = EncoreIPA.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		0D04BFEB7D64B71C74FC925C /* App */ = {
+			isa = PBXGroup;
+			name = App;
+			children = ( 55196F344C5BD094E34B00CD /* App/ArchiveIO.swift */, CECBEFE29ECD848A3F6537C7 /* App/ContentView.swift */, 2539861C8C5358B53F89C0DA /* App/EncoreIPAApp.swift */, 6A72CBFA85289AD20691AF85 /* App/IPAJob.swift */, );
+			sourceTree = "<group>";
+		};
+		D509E493885298A23C55F83C /* Native */ = {
+			isa = PBXGroup;
+			name = Native;
+			children = ( 190C55BA88A79AC970C64682 /* Native/Official/ios17/system.h */, 115601F3E0D505D0B0AF12CD /* Native/Official/ios16/system.h */, 5FAC19E5DEE7B39562261B5A /* Native/Official/SystemVersion.h */, B33C3389B8422695517FF81C /* Native/Official/System.h */, C2083089F04AAAE1AA922316 /* Native/Official/Bundle.inc */, DF40AFFB3289903923F8B6E4 /* Native/Bundle.h */, 790033AF475EA8C7548E9E7B /* Native/Review.h */, 6A43A8143B4E73EF8276BB18 /* Native/Core/bytes.h */, 84B9AC1AA251319FF8AFDBF1 /* Native/Core/exports.cpp */, A1C142C7EE27A6CF91FCF801 /* Native/Core/fixups.cpp */, 9EC17B26A6AEDACA8D98CE73 /* Native/Core/ipa.cpp */, 5BFB994DEDF8C2258A99F414 /* Native/Core/ipa.h */, 43DE83EDFA11C89BA509CF75 /* Native/Core/metallib.cpp */, B146FCF65B73626D193B93BC /* Native/Core/metallib.h */, 7F092F4EE2F51583D2FC2F43 /* Native/Core/rewrite.cpp */, 0459B468ABC24A2CFAFC2049 /* Native/Core/rewrite.h */, FA228514EA5EB8779621F834 /* Native/ELBridge.h */, F7E82082ECF68354E1252AEB /* Native/ELBridge.mm */, 9DC3BF8EDC6EEA21441DAB70 /* Native/Image.cpp */, 2E0E04567B5B39C9DDF8DBB7 /* Native/Image.h */, 832EFFA51E170BBE0BE58291 /* Native/Target.mm */, 610578CB6EE905849B1792E1 /* Native/Target.h */, );
+			sourceTree = "<group>";
+		};
+		E89B30AA1DC30A6AD8C34610 /* Resources */ = {
+			isa = PBXGroup;
+			name = Resources;
+			children = ( E5CD8FD63CC0AE00420E1F01 /* Tools/Theos/Resources/ZIPFoundation-LICENSE.txt */, D1F522FE75D2CB07040A81BE /* Tools/Theos/Resources/PrivacyInfo.xcprivacy */, 10349A97CD2833442AB9D488 /* Resources/Components.xz */, CC39F1F90BD44E1B58F76BA7 /* Resources/Components.json */, );
+			sourceTree = "<group>";
+		};
+		4EDC8BFAFC6BD936B849F38C /* Products */ = {
+			isa = PBXGroup;
+			name = Products;
+			children = ( 55323AA9ACF9E4B352D284A2 /* EncoreIPA.app */, );
+			sourceTree = "<group>";
+		};
+		44CB005EE2E65D9CC817B0A0 /* Root */ = {
+			isa = PBXGroup;
+			children = ( 0D04BFEB7D64B71C74FC925C /* App */, D509E493885298A23C55F83C /* Native */, E89B30AA1DC30A6AD8C34610 /* Resources */, 4EDC8BFAFC6BD936B849F38C /* Products */, );
+			sourceTree = "<group>";
+		};
+		1A5327FC98A945C8D78C5A21 /* ZIPFoundation package */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";
+			requirement = { kind = exactVersion; version = 0.9.19; };
+		};
+		9BC77B6C9BFAFB5749CF4757 /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1A5327FC98A945C8D78C5A21 /* ZIPFoundation package */;
+			productName = ZIPFoundation;
+		};
+		EB7E2BBBEF1139C288110F60 /* ZIPFoundation in Frameworks */ = {
+			isa = PBXBuildFile;
+			productRef = 9BC77B6C9BFAFB5749CF4757 /* ZIPFoundation */;
+		};
+		C254B250C2B8ACAB56926D21 /* Sources phase */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ( 99582E4B2ABE2F5E8ED3EE58 /* ArchiveIO.swift in Sources */, 91CE30564A67C373C9FC6001 /* ContentView.swift in Sources */, 002473A2F48517CD47278BE2 /* EncoreIPAApp.swift in Sources */, BE1398559AF3296D9196BFC0 /* IPAJob.swift in Sources */, 8B07839C458AFEA3DD2F197B /* exports.cpp in Sources */, 8DA9BD8D5A31EBDBFF6B0954 /* fixups.cpp in Sources */, 1B9AE9E8D6FAFC61010FC70E /* ipa.cpp in Sources */, 61D9083D0BA872EF4B8AD04B /* metallib.cpp in Sources */, C635E633149B9AC8264C99C0 /* rewrite.cpp in Sources */, 6B5CB5E07FAB31815217B7BD /* ELBridge.mm in Sources */, EE9F12A70021C65D1ACD866D /* Image.cpp in Sources */, CB883FBC9D6EB445F3169D31 /* Target.mm in Sources */, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2381D4B84C93B58712E1DC25 /* Frameworks phase */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ( EB7E2BBBEF1139C288110F60 /* ZIPFoundation in Frameworks */, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E9D7C1DC59D09A9243A83968 /* Resources phase */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ( D852ED6CD5FEF8E8B3539391 /* Components.xz in Resources */, 9D6CD5507DAC42193C151051 /* Components.json in Resources */, 251E01FFC9FC45089FDD6DBE /* ZIPFoundation-LICENSE.txt in Resources */, C3D1CAC7E856584FA8967743 /* PrivacyInfo.xcprivacy in Resources */, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E20609128BE34B268B1C1700 /* Project Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = "YES";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				CLANG_ENABLE_OBJC_WEAK = "YES";
+				DEBUG_INFORMATION_FORMAT = "dwarf";
+				GCC_C_LANGUAGE_STANDARD = "gnu17";
+				GCC_ENABLE_CPP_EXCEPTIONS = "YES";
+				GCC_OPTIMIZATION_LEVEL = "0";
+				IPHONEOS_DEPLOYMENT_TARGET = "16.0";
+				ONLY_ACTIVE_ARCH = "YES";
+				SDKROOT = "iphoneos";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = "5.0";
+			};
+			name = Debug;
+		};
+		06D9FAC4492C016BD6137653 /* Project Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = "YES";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				CLANG_ENABLE_OBJC_WEAK = "YES";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				GCC_C_LANGUAGE_STANDARD = "gnu17";
+				GCC_ENABLE_CPP_EXCEPTIONS = "YES";
+				IPHONEOS_DEPLOYMENT_TARGET = "16.0";
+				SDKROOT = "iphoneos";
+				SWIFT_COMPILATION_MODE = "wholemodule";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = "5.0";
+			};
+			name = Release;
+		};
+		2D5D695400BBD468A72C0312 /* Project list */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( E20609128BE34B268B1C1700 /* Project Debug */, 06D9FAC4492C016BD6137653 /* Project Release */, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		49CF2059FC089A383331E989 /* Target Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = "Automatic";
+				CURRENT_PROJECT_VERSION = "1";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_CFBundleDisplayName = "Encore IPA";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = "YES";
+				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = "0.1.0";
+				OTHER_LDFLAGS = "$(inherited) -lz -lcompression";
+				PRODUCT_BUNDLE_IDENTIFIER = "local.encorelite.ipa";
+				PRODUCT_NAME = "EncoreIPA";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = "NO";
+				SWIFT_OBJC_BRIDGING_HEADER = "Native/ELBridge.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		85DB3EA4977AD2ACA15445C7 /* Target Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = "Automatic";
+				CURRENT_PROJECT_VERSION = "1";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_CFBundleDisplayName = "Encore IPA";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = "YES";
+				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = "0.1.0";
+				OTHER_LDFLAGS = "$(inherited) -lz -lcompression";
+				PRODUCT_BUNDLE_IDENTIFIER = "local.encorelite.ipa";
+				PRODUCT_NAME = "EncoreIPA";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = "NO";
+				SWIFT_OBJC_BRIDGING_HEADER = "Native/ELBridge.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		52D1297113DFA4337CD1DA0B /* Target list */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( 49CF2059FC089A383331E989 /* Target Debug */, 85DB3EA4977AD2ACA15445C7 /* Target Release */, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		103D19AF9990DFA8AB683411 /* EncoreIPA */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 52D1297113DFA4337CD1DA0B /* Target list */;
+			buildPhases = ( C254B250C2B8ACAB56926D21 /* Sources phase */, 2381D4B84C93B58712E1DC25 /* Frameworks phase */, E9D7C1DC59D09A9243A83968 /* Resources phase */, );
+			buildRules = ();
+			dependencies = ();
+			name = EncoreIPA;
+			packageProductDependencies = ( 9BC77B6C9BFAFB5749CF4757 /* ZIPFoundation */, );
+			productName = EncoreIPA;
+			productReference = 55323AA9ACF9E4B352D284A2 /* EncoreIPA.app */;
+			productType = "com.apple.product-type.application";
+		};
+		985959785319747668373CC6 /* Project */ = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 1600; };
+			buildConfigurationList = 2D5D695400BBD468A72C0312 /* Project list */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = ( en, Base, "zh-Hans", );
+			mainGroup = 44CB005EE2E65D9CC817B0A0 /* Root */;
+			packageReferences = ( 1A5327FC98A945C8D78C5A21 /* ZIPFoundation package */, );
+			productRefGroup = 4EDC8BFAFC6BD936B849F38C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = ( 103D19AF9990DFA8AB683411 /* EncoreIPA */, );
+		};
+	};
+	rootObject = 985959785319747668373CC6 /* Project */;
+}

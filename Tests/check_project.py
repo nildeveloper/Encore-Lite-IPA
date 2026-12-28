@@ -1,0 +1,92 @@
+"""Check project wiring and packaged data, without downloading packages or building."""
+from hashlib import sha256
+import io
+import json
+import lzma
+from pathlib import Path
+import subprocess
+import xml.etree.ElementTree as ET
+from zipfile import ZipFile, ZIP_STORED
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT = ROOT / 'EncoreIPA.xcodeproj'
+MANIFEST = json.loads((ROOT / 'Resources/Components.json').read_text())
+
+
+def project():
+    pbx = json.loads(subprocess.check_output(['plutil', '-convert', 'json', '-o', '-', PROJECT / 'project.pbxproj']))
+    objs = pbx['objects']
+    root = objs[pbx['rootObject']]
+    for config in objs[root['buildConfigurationList']]['buildConfigurations']:
+        assert objs[config]['buildSettings']['IPHONEOS_DEPLOYMENT_TARGET'] == '16.0'
+    target_id, = root['targets']
+    scheme = ET.parse(PROJECT / 'xcshareddata/xcschemes/EncoreIPA.xcscheme')
+    assert {entry.get('BlueprintIdentifier') for entry in scheme.iter('BuildableReference')} == {target_id}
+    target = objs[target_id]
+    paths = {}
+    for phase_id in target['buildPhases']:
+        phase = objs[phase_id]
+        paths[phase['isa']] = [objs[objs[f]['fileRef']]['path'] for f in phase['files'] if 'fileRef' in objs[f]]
+    source = paths['PBXSourcesBuildPhase']
+    expected = {str(p.relative_to(ROOT)) for folder in ('App', 'Native') for p in (ROOT / folder).rglob('*')
+                if p.suffix in ('.swift', '.cpp', '.mm')}
+    assert len(set(source)) == len(source) and set(source) == expected
+    resources = paths['PBXResourcesBuildPhase']
+    assert sorted(resources) == ['Resources/Components.json', 'Resources/Components.xz',
+                                 'Tools/Theos/Resources/PrivacyInfo.xcprivacy',
+                                 'Tools/Theos/Resources/ZIPFoundation-LICENSE.txt']
+    for item in objs.values():
+        if item['isa'] == 'PBXFileReference' and item['sourceTree'] != 'BUILT_PRODUCTS_DIR':
+            path = (ROOT / item['path']).resolve()
+            assert path.is_relative_to(ROOT) and path.is_file()
+    for value in objs[target['buildConfigurationList']]['buildConfigurations']:
+        options = objs[value]['buildSettings']
+        assert options['MARKETING_VERSION'] == '0.1.0'
+        assert options['CURRENT_PROJECT_VERSION'] == '1'
+        assert options['SWIFT_OBJC_BRIDGING_HEADER'] == 'Native/ELBridge.h'
+        assert {'-lz', '-lcompression'} <= set(options['OTHER_LDFLAGS'].split())
+    for item in objs.values():
+        if item.get('path', '').endswith('.mm'):
+            assert item['lastKnownFileType'] == 'sourcecode.cpp.objcpp'
+    for path, digest in json.loads((ROOT / 'Native/Upstream.json').read_text())['official_sha256'].items():
+        assert sha256((ROOT / 'Native/Official' / path).read_bytes()).hexdigest() == digest, path
+    package, = root['packageReferences']
+    assert objs[package]['requirement']['version'] == '0.9.19'
+    print('Xcode project and shared scheme:', len(source), 'sources and', len(resources), 'resources')
+
+
+def assets():
+    assert set(MANIFEST) == {"package_version", "component_keys", "components_hash", "archive_size"}
+    assert MANIFEST['package_version'] == '0.5.5'
+    payload = (ROOT / 'Resources/Components.xz').read_bytes()
+    assert sha256(payload).hexdigest() == MANIFEST['components_hash']
+    raw = lzma.decompress(payload, format=lzma.FORMAT_XZ)
+    assert len(raw) == MANIFEST['archive_size'] <= 64 << 20
+    with ZipFile(io.BytesIO(raw)) as z:
+        assert all(entry.compress_type == ZIP_STORED for entry in z.infolist())
+        assert z.testzip() is None
+        keys = ['16', '17.0', '17.1', '17.2', '17.3']
+        assert MANIFEST['component_keys'] == keys
+        expected = set()
+        for key in keys:
+            libs = ['EncoreApps16.dylib', 'libswift_errno.dylib', 'libswift_signal.dylib', 'libswift_stdio.dylib']
+            if key == '16':
+                libs.extend(['EncoreUIKit16.dylib', 'libswiftObservation.dylib', 'libswiftSynchronization.dylib',
+                             'ContactProvider', 'ImagePlayground'])
+            for name in libs:
+                entry = f'{key}/libraries/{name}'
+                assert z.read(entry)[:8] == bytes.fromhex('cffaedfe0c000001'), entry
+                expected.add(entry)
+            for name in ['catalog.tsv', 'forced.txt', 'split-overlays.txt']:
+                entry = f'{key}/config/{name}'
+                # The official iOS 17 catalog is intentionally empty.
+                assert bool(z.read(entry).strip()) == (name != 'catalog.tsv' or key == '16'), entry
+                expected.add(entry)
+        assert len(z.namelist()) == len(expected) and set(z.namelist()) == expected
+        assert len({sha256(z.read(f'{k}/libraries/EncoreApps16.dylib')).digest() for k in keys}) == len(keys)
+    print('Components: iOS 16, 17.0, 17.1, 17.2, 17.3 (25 arm64 libraries and 15 config files)')
+
+
+if __name__ == '__main__':
+    project()
+    assets()

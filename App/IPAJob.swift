@@ -1,0 +1,189 @@
+import Foundation
+
+struct ExportTarget {
+    let version, device, build, key: String
+    let code: UInt32
+
+    init(version: String, device: String, build: String) throws {
+        let packed = ELBridge.versionNumber(version)
+        guard packed != 0, version.contains(".") else {
+            throw JobError("无法识别系统版本 \(version)")
+        }
+        guard let key = ELBridge.componentKey(packed) else {
+            throw JobError("官方组件不支持 iOS \(version)，支持范围为 16.x 和 17.0～17.3.x")
+        }
+        self.version = version
+        self.device = device
+        self.build = build
+        self.code = packed
+        self.key = key
+    }
+}
+
+struct ComponentManifest: Decodable {
+    let componentsHash, packageVersion: String
+    let componentKeys: [String]
+    let archiveSize: Int
+
+    func unpack(_ target: ExportTarget, into folder: URL) throws {
+        let payload = try Self.resource("xz")
+        guard archiveSize > 0, archiveSize <= 64 << 20,
+              try ArchiveIO.sha256(payload) == componentsHash else {
+            throw JobError("内置兼容库校验失败")
+        }
+        let zip = folder.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".zip")
+        defer { try? ArchiveIO.fm.removeItem(at: zip) }
+        try ArchiveIO.decodeXZ(payload, to: zip, expected: archiveSize)
+        try ArchiveIO.unpack(zip, into: folder, prefix: target.key + "/")
+    }
+
+    func target(from probe: [String: Any]) throws -> ExportTarget {
+        guard probe["available"] as? Bool == true,
+              let version = probe["target"] as? String, let device = probe["machine"] as? String,
+              let build = probe["build"] as? String else {
+            throw JobError(probe["reason"] as? String ?? "无法读取本机系统符号")
+        }
+        let system = try ExportTarget(version: version, device: device, build: build)
+        guard componentKeys.contains(system.key) else {
+            throw JobError("缺少 iOS \(system.key) 的兼容组件")
+        }
+        return system
+    }
+
+    static func load() throws -> ComponentManifest {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(Self.self, from: Data(contentsOf: resource("json")))
+    }
+
+    private static func resource(_ ext: String) throws -> URL {
+        guard let url = Bundle.main.url(forResource: "Components", withExtension: ext) else {
+            throw JobError("应用缺少 Components.\(ext)")
+        }
+        return url
+    }
+}
+
+struct IPAResult {
+    let ipa: URL
+    let report: URL
+    let summary: String
+}
+
+enum IPAJob {
+    typealias Progress = (String, Double) -> Void
+    static let scratch = URL.temporaryDirectory.appendingPathComponent("EncoreJobs", isDirectory: true)
+    static let results = URL.cachesDirectory.appendingPathComponent("EncoreExports", isDirectory: true)
+    private static let fm = ArchiveIO.fm
+
+    static func clean() throws {
+        for folder in [scratch, results] where fm.fileExists(atPath: folder.path) {
+            try fm.removeItem(at: folder)
+        }
+    }
+
+    static func readInfo(_ bundle: URL) throws -> [String: Any] {
+        let data = try Data(contentsOf: bundle.appendingPathComponent("Info.plist"))
+        guard let info = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+            throw JobError("无法读取 \(bundle.lastPathComponent) 的 Info.plist")
+        }
+        return info
+    }
+
+    static func prepare(_ app: URL, target: ExportTarget) throws -> (String, [String: Any]) {
+        var removed: [String] = []
+        let main = try readInfo(app)
+        guard let executable = main["CFBundleExecutable"] as? String, ArchiveIO.safeName(executable),
+              let identifier = main["CFBundleIdentifier"] as? String, !identifier.isEmpty else {
+            throw JobError("主程序或 Bundle ID 无效")
+        }
+        for item in ["Frameworks/e", "Frameworks/encore-lite"] where fm.fileExists(atPath: app.appendingPathComponent(item).path) {
+            throw JobError("应用已处理过或占用 \(item)，请使用原始 IPA")
+        }
+        for name in ["Watch", "WatchKitSupport2", "com.apple.WatchPlaceholder"] {
+            let item = app.appendingPathComponent(name)
+            if fm.fileExists(atPath: item.path) {
+                try fm.removeItem(at: item)
+                removed.append(name)
+            }
+        }
+        var details = ELBridge.prepareBundles(app.path, version: target.code)
+        if let failure = details["error"] as? String { throw JobError(failure) }
+        removed += details["removed"] as? [String] ?? []
+        // Remove obsolete Store metadata throughout the copy, including nested bundles.
+        let stale = try fm.subpathsOfDirectory(atPath: app.path).filter {
+            guard let name = $0.split(separator: "/").last else { return false }
+            return name == "_CodeSignature" || name == "embedded.mobileprovision" || name == "SC_Info"
+        }
+        for path in stale.sorted(by: { $0.count > $1.count }) {
+            try fm.removeItem(at: app.appendingPathComponent(path))
+        }
+        details["bundle_id"] = identifier
+        details["removed"] = removed
+        details["stale_metadata_removed"] = stale.sorted()
+        return (executable, details)
+    }
+
+    static func run(_ input: URL, progress: @escaping Progress) throws -> IPAResult {
+        let manifest = try ComponentManifest.load()
+        let id = UUID().uuidString
+        let work = scratch.appendingPathComponent(id, isDirectory: true)
+        let export = results.appendingPathComponent(id, isDirectory: true)
+        var completed = false
+        try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        defer {
+            try? fm.removeItem(at: work)
+            if !completed { try? fm.removeItem(at: export) }
+        }
+
+        progress("检查本机系统符号", 0.02)
+        let probe = ELBridge.inspectDevice()
+        let selected = try manifest.target(from: probe)
+        let folder = work.appendingPathComponent("Components")
+        progress("加载 iOS \(selected.key) 兼容组件", 0.08)
+        try manifest.unpack(selected, into: folder)
+        let assets = folder.appendingPathComponent(selected.key)
+        let source = work.appendingPathComponent("input.ipa")
+        progress("复制输入文件", 0.10)
+        try ArchiveIO.copyInput(input, to: source)
+        let inputHash = try ArchiveIO.sha256(source)
+        let root = work.appendingPathComponent("Unpacked")
+        progress("解压并检查应用目录", 0.17)
+        try ArchiveIO.unpack(source, into: root, prefix: "Payload/")
+        try fm.removeItem(at: source)
+        let apps = try fm.contentsOfDirectory(at: root.appendingPathComponent("Payload"), includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "app" }
+        guard apps.count == 1, let app = apps.first else { throw JobError("需要且仅允许一个 Payload/*.app") }
+        let (executable, info) = try prepare(app, target: selected)
+
+        try fm.createDirectory(at: export, withIntermediateDirectories: true)
+        let stem = String(input.deletingPathExtension().lastPathComponent.prefix(40)) + "-Encore-" + selected.version
+        let ipa = export.appendingPathComponent(stem + ".ipa")
+        let report = export.appendingPathComponent(stem + ".report.json")
+        var details = ELBridge.process(app.path, executable: executable, assets: assets.path,
+                                       version: selected.code, output: ipa.path) { step, fraction in
+            progress(step, 0.23 + fraction * 0.62)
+        }
+        if let failure = details["error"] as? String { throw JobError(failure) }
+        progress("核对输出文件及 CRC", 0.88)
+        try ArchiveIO.verify(ipa, app: app)
+        details["input"] = input.lastPathComponent
+        details["input_sha256"] = inputHash
+        details["output_sha256"] = try ArchiveIO.sha256(ipa)
+        details["target"] = selected.version
+        details["build"] = selected.build
+        details["device"] = selected.device
+        details["package_version"] = manifest.packageVersion
+        details["tool_version"] = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        details["reference"] = "device"
+        details["probe"] = probe
+        details["application"] = info
+        details["signing"] = "requires_resigning"
+        details["verification"] = "file list and CRC, no launch or signature validation"
+        let json = try JSONSerialization.data(withJSONObject: details, options: [.prettyPrinted, .sortedKeys])
+        try json.write(to: report, options: .atomic)
+        completed = true
+        progress("导出完成", 1)
+        return IPAResult(ipa: ipa, report: report, summary: details["summary"] as? String ?? "")
+    }
+}
