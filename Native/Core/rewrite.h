@@ -58,7 +58,7 @@ bool encore_plain_arm64(const Bytes &data);
 struct RewriteReport {
     int redirected = 0, weakened = 0, standIns = 0;
     bool addedLibrary = false, collectStandIns = false;
-    std::set<std::string> standInNames;
+    std::set<std::string> standInNames, missingNames;       // with collectStandIns: which got a stand-in that returns zero, and what nothing provides
 };
 
 std::string encore_library_leaf(const std::string &path);
@@ -85,6 +85,8 @@ Bytes encore_chain_fixups(Bytes original);
 // These three take the image over: give it with std::move, a large app has programs of 200 MB.
 Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &settings, const Findings &found, ExportSource &exports,
                            bool widget, RewriteReport &report);
+// What a program or library loads, from its load commands. More of the file is not needed.
+std::vector<std::string> encore_loads(const Bytes &commands);
 // What a program cannot start without, as "library<tab>name": its strong imports from iOS. Also of an encrypted one.
 std::set<std::string> encore_required(const Bytes &original);
 // Whether this system, as it is, lacks something the image cannot start without. Also of an encrypted one.

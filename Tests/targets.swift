@@ -8,7 +8,7 @@ struct TargetTests {
     static let observation = "/usr/lib/swift/libswiftObservation.dylib"
 
     // Enough load commands to exercise both regular and version-specific provider selection.
-    static func fixture() -> Data {
+    static func fixture(ios16: Bool) -> Data {
         var data = Data(count: 4096)
         func put(_ offset: Int, _ value: UInt32) {
             var v = value.littleEndian
@@ -17,9 +17,10 @@ struct TargetTests {
         func string(_ offset: Int, _ name: String) {
             data.replaceSubrange(offset..<offset + name.utf8.count, with: name.utf8)
         }
-        let libraries = [swift, observation, "/usr/lib/swift/libswiftSynchronization.dylib",
+        var libraries = [swift, observation, "/usr/lib/swift/libswiftSynchronization.dylib",
                          "/System/Library/Frameworks/ImagePlayground.framework/ImagePlayground",
                          "/System/Library/Frameworks/ContactProvider.framework/ContactProvider"]
+        if ios16 { libraries.append("/System/Library/Frameworks/WorkoutKit.framework/WorkoutKit") }
         put(0, 0xfeedfacf); put(4, 0x0100000c); put(12, 2)
         put(16, UInt32(libraries.count + 2))
         var at = 32
@@ -31,10 +32,12 @@ struct TargetTests {
         at += 24
         put(at, 0x80000034); put(at + 4, 16); put(at + 8, 2048); put(at + 12, 1024)
         put(20, UInt32(at + 16 - 32))
-        let names = ["_swift_getGenericMetadata", "_swift_getWitnessTable", "_swift_getTypeByMangledNameInContext2"]
+        let names = ["_swift_getGenericMetadata", "_swift_getWitnessTable", "_swift_getTypeByMangledNameInContext2",
+                     "_fixtureMissing", "_fixtureInvalid#Name", ios16 ? "_$s10WorkoutKit0A4PlanVN" : "_swift_task_immediate"]
         put(2056, 32); put(2060, 128); put(2064, UInt32(names.count)); put(2068, 1)
         for (i, name) in names.enumerated() {
-            put(2080 + 4 * i, UInt32((i * 80) << 9) | 1)
+            let ordinal = ios16 && i == names.count - 1 ? libraries.count : 1
+            put(2080 + 4 * i, UInt32((i * 80) << 9 | ordinal))
             string(2176 + 80 * i, name)
         }
         return data
@@ -126,7 +129,7 @@ struct TargetTests {
             _ = try IPAJob.prepare(app, target: target)
             let updated = try IPAJob.readInfo(app)
             precondition(updated["MinimumOSVersion"] as? String == version.split(separator: ".").prefix(2).joined(separator: "."))
-            try fixture().write(to: app.appendingPathComponent("Test"))
+            try fixture(ios16: key == "16").write(to: app.appendingPathComponent("Test"))
             let output = job.appendingPathComponent("result.ipa")
             let details = ELBridge.process(app.path, executable: "Test", assets: folder.appendingPathComponent(key).path,
                                            version: target.code, output: output.path) { _,_ in }
@@ -136,6 +139,15 @@ struct TargetTests {
             precondition(details["component_key"] as? String == key && names.contains("EncoreApps16.dylib"))
             precondition(Set(details["embedded_libraries"] as! [String]) == names)
             precondition((details["embedded_loads_checked"] as! Int) > 0)
+            let missing = details["missing_symbols"] as! [String:[String]]
+            precondition(missing["Test"] == ["_fixtureMissing"])
+            let changes = details["import_changes"] as! [[String:Any]]
+            let newSymbol = key == "16" ? "_$s10WorkoutKit0A4PlanVN" : "_swift_task_immediate"
+            precondition(changes.contains {
+                $0["source_symbol"] as? String == newSymbol &&
+                ($0["provider"] as? String)?.hasSuffix("/e/EncoreApps16.dylib") == true &&
+                $0["weak"] as? Bool == false
+            })
             let newer = details["newer_binary_minimums"] as! [String:String]
             precondition((newer["Test"] != nil) == (target.code < 0x110200))
             let lookups = details["swift_type_lookups"] as! [String:Any]

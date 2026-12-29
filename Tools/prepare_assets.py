@@ -1,4 +1,4 @@
-"""Package the five official 0.5.5 component sets."""
+"""Package the five pinned upstream component sets."""
 import argparse
 from hashlib import sha256
 import io
@@ -11,8 +11,10 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZipInfo, ZIP_STORED
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT = ROOT.parent / 'Encore-Lite/encore-lite-0.5.5-official.deb'
-DEB_SHA256 = '89ef592e4176979114420b891755d995b30e26f3e229f269b900f67b769a2555'
+UPSTREAM = json.loads((ROOT / 'Native/Upstream.json').read_text())
+RELEASE = UPSTREAM['release']
+DEFAULT = ROOT.parent / f'Encore-Lite/encore-lite-{RELEASE}-official.deb'
+DEB_SHA256 = UPSTREAM['deb_sha256']
 KEYS = ('16', '17.0', '17.1', '17.2', '17.3')
 COMMON = ('EncoreApps16.dylib', 'libswift_errno.dylib', 'libswift_signal.dylib', 'libswift_stdio.dylib')
 LEGACY = ('libswiftObservation.dylib', 'libswiftSynchronization.dylib', 'ImagePlayground', 'ContactProvider')
@@ -33,7 +35,7 @@ def write_components(path, items):
 
 def components(deb):
     if sha256(deb.read_bytes()).hexdigest() != DEB_SHA256:
-        raise ValueError('Expected the official 0.5.5 iphoneos-arm64 package')
+        raise ValueError(f'Expected the official {RELEASE} iphoneos-arm64 package')
     data = subprocess.check_output(['ar', '-p', str(deb), 'data.tar.xz'])
     result = {}
     with tarfile.open(fileobj=io.BytesIO(data), mode='r:xz') as archive:
@@ -56,13 +58,13 @@ def main():
     args = parser.parse_args()
     resources = ROOT / 'Resources'
     if not args.deb.is_file():
-        parser.error('请用 --deb 指定 Encore-Lite 0.5.5 iphoneos-arm64 软件包')
+        parser.error(f'请用 --deb 指定 Encore-Lite {RELEASE} iphoneos-arm64 软件包')
     items = components(args.deb.resolve())
     resources.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=ROOT) as temp:
         work = Path(temp)
         digest, size = write_components(work / 'Components.xz', items)
-        manifest = dict(package_version='0.5.5', component_keys=KEYS,
+        manifest = dict(package_version=RELEASE, component_keys=KEYS,
                         components_hash=digest, archive_size=size)
         (work / 'Components.json').write_text(json.dumps(manifest, indent=2) + '\n')
         for name in ('Components.xz', 'Components.json'):

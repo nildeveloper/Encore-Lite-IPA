@@ -97,10 +97,14 @@ const std::map<std::string, std::string> kRenamed = {
     {"__availability_version_check", "_encore_availability_check"},
 };
 
+const std::string kSectionCreate = "_$s7SwiftUI7SectionV6create10isExpanded7content6header6footerACyxq_q0_GAA7BindingVySbGSg_q_xq0_tFZ";
 // swift-perception as a framework: it has to choose Observation like the app, which was built for iOS 17 without asking.
 const std::set<std::string> kPerception = {"Perception", "PerceptionCore"};
 bool containsPerception(const Bytes &d) {                    // swift-perception linked into this program
     return memmem(d.data(), d.size(), "\0_PerceptionRegistrar", 22) && memmem(d.data(), d.size(), "\0PerceptionCore", 16);
+}
+bool containsIntrospect(const Bytes &d) {                    // SwiftUIIntrospect linked into this program, or its own framework
+    return memmem(d.data(), d.size(), "\0SwiftUIIntrospect", 19) && memmem(d.data(), d.size(), "\0PlatformViewVersion", 21);
 }
 
 bool plainFunction(const std::string &name) {
@@ -222,7 +226,7 @@ const char *encore_swift_lookup_wrapper(const Import &e) {
     return nullptr;
 }
 
-// Encore 0.5.5 for 17.3 exports only the unversioned wrappers. Both versions
+// The iOS 17.3 library exports only the unversioned wrappers. Both versions
 // translate the same Swift 6 names in shims/runtime/compat.c. On plain arm64
 // the signatures match pairwise, including the leading metadata state argument.
 static void routeSwiftLookup(Bytes &data, const ImportTable &table, const Import &e,
@@ -561,6 +565,8 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
 
     std::string own;                                         // this library's own name
     eachCommand(data, [&](uint32_t cmd, uint32_t, uint64_t at) { if (cmd == LC_ID) own = encore_library_leaf(cstring(data, at + load<uint32_t>(data, at + 8))); });
+    // SwiftUI's own code for a Section, compiled into this program, asks for the version too (Availability.c).
+    const bool makesSections = std::any_of(info.entries.begin(), info.entries.end(), [](const Import &e) { return e.name == kSectionCreate; });
     for (auto &e : info.entries) {
         if (!eligible(e)) continue;
         auto it = kRenamed.find(e.name);
@@ -569,7 +575,7 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
         // An app on iOS 16's SwiftUI told that its minimum is available would reach newer SwiftUI that is not there.
         if (e.name == "__availability_version_check" && !widget) {
             if (kPerception.count(own)) replacement = "_encore_observation_check";
-            else if (containsPerception(data)) replacement = "_encore_perception_check";
+            else if (makesSections || containsPerception(data) || containsIntrospect(data)) replacement = "_encore_perception_check";
             else continue;
         }
         if (!inExports(replacement)) continue;
@@ -583,6 +589,11 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
     std::set<std::string> tuBases;
     for (auto &e : info.entries) if (eligible(e) && ends(e.name, "Tu")) tuBases.insert(e.name.substr(0, e.name.size() - 2));
 
+    // For the log. The names are the program's own: no more than the log can take, and no control characters.
+    auto note = [&](std::set<std::string> &names, const std::string &name) {
+        if (report.collectStandIns && names.size() < 250 && name.size() <= 256 &&
+            name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$") == std::string::npos) names.insert(name);
+    };
     auto overlayOrdinal = [&](const std::string &path) { return reexportOverlays.count(overlayLeaf(path)) ? compat : ordinalOf.at(path); };
     const bool routeLookups = S.standaloneSwiftLookups && encore_plain_arm64(data);
     for (auto &e : info.entries) {
@@ -630,6 +641,7 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
             e.name = rep; setOrdinal(data, e, compat); report.redirected++; continue;
         }
         setWeak(data, e, true); report.weakened++;           // nothing provides it: NULL instead of stopping dyld
+        note(report.missingNames, n);
     }
 
     // Missing functions that are only called get a zero-returning stand-in: bound to the compat library, which does not
@@ -662,12 +674,7 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
             stubUse(data, only, used);
             for (uint32_t i : candidates) if (only.count(i) || (starts(now.entries[i].name, "_$s") && used.count(i))) {
                 setOrdinal(data, now.entries[i], compat); report.standIns++;
-                // Only system imports from the approved Swift modules reach here. Bound the
-                // output and reject control characters in names supplied by the binary.
-                const auto &name = now.entries[i].name;
-                if (report.collectStandIns && report.standInNames.size() < 32 && name.size() <= 256 &&
-                    name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$") == std::string::npos)
-                    report.standInNames.insert(name);
+                note(report.standInNames, now.entries[i].name);
             }
         }
         for (uint64_t at : unneeded(data, encore_parse_imports(data).entries, sys)) store<uint32_t>(data, at, LC_WEAK);
@@ -741,6 +748,12 @@ bool encore_requires(const Bytes &d, const std::map<std::string, std::string> &p
         if (isLoad(cmd) && cmd != LC_WEAK && cmd != LC_LAZY) yes |= paths.count(cstring(d, at + load<uint32_t>(d, at + 8))) != 0;
     });
     return yes;
+}
+
+std::vector<std::string> encore_loads(const Bytes &commands) {
+    std::vector<std::string> out;
+    eachCommand(commands, [&](uint32_t cmd, uint32_t, uint64_t at) { if (isLoad(cmd)) out.push_back(cstring(commands, at + load<uint32_t>(commands, at + 8))); });
+    return out;
 }
 
 std::set<std::string> encore_required(const Bytes &original) {

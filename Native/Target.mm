@@ -18,7 +18,7 @@ std::string build() { return systemValue("kern.osversion"); }
 System::System(uint32_t v) : version(v) {
     NSOperatingSystemVersion os = {(NSInteger)(v >> 16), (NSInteger)((v >> 8) & 255), (NSInteger)(v & 255)};
     const ELSystem *system = ELSystemFor(os);
-    if (!system) throw std::runtime_error("官方 0.5.5 仅提供 iOS 16.x 及 17.0～17.3.x 组件");
+    if (!system) throw std::runtime_error("官方 0.5.7 仅提供 iOS 16.x 及 17.0～17.3.x 组件");
     key = std::to_string(system->major);
     if (system->byMinor) key += "." + std::to_string(os.minorVersion);
     libraries.assign(system->provided, system->provided + system->providedCount);

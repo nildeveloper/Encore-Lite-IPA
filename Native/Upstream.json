@@ -1,7 +1,8 @@
 {
   "repository": "https://github.com/px86-dev/Encore-Lite",
-  "revision": "45d16b318bd9a456edacd2f6c94522c17086477b",
-  "release": "0.5.5",
+  "revision": "299a9d6605dbff9cf04c24a26c7b33092bcaa374",
+  "release": "0.5.7",
+  "deb_sha256": "422bfb8185b0d3339b652f025df6f6155dc561c067866b375e38f58186ea290a",
   "core_source": "tweak/patcher",
   "upstream_core_sha256": {
     "bytes.h": "ab60a2b26dcc38dbe2c1d925bf5810fd9d5480a1cfc7d7894152afc7e0c203aa",
@@ -9,10 +10,10 @@
     "fixups.cpp": "c8305cd9336a7b997b492fa0c98c702b07fb66914850ef1e9e07aed2c944751f",
     "ipa.cpp": "535f3177778dfd330986e13ef665b9f910833ab751b1e90f33babddec25100f4",
     "ipa.h": "4bba732faddb0f127850d8842f679338d964f6cac6da08a2d2e2a45b4e593aa8",
-    "metallib.cpp": "dd27e5b957893181eb3209acf39b51de09afe860615cd245df56f3594a2f39c0",
+    "metallib.cpp": "b8b66a24e62ecdcbed4e22640c92a0f8d8d93d059e883dc8d3319fdd5ce304c0",
     "metallib.h": "580eadcc64de33c40f44bbbb8065aed9cb23e1b76e907916d5191febd3a74431",
-    "rewrite.cpp": "3e3327cfe0a7c3b6cc6fc5154ea9a6e94c8fabf2cb33086dc1c6bae23f9c89ed",
-    "rewrite.h": "577de2a0dd3047e0294d28cabf7eec2862f0dd1161988e94643803a7a4f8905b"
+    "rewrite.cpp": "ac296b3ca3a5e86e12bf075edbec2383abeda6bf2f36ac8e20f381fdea51cfa7",
+    "rewrite.h": "a76f2dbe41493c184b0c3fc3b9cf01595450ea26c491d6add5108ca144cd0c4f"
   },
   "official_sha256": {
     "Bundle.inc": "1de682b8c04c5fe0517f6d5239de94d6b6f267f025e886b9edfe7ca51fc89042",

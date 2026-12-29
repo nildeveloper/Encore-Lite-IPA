@@ -172,13 +172,9 @@ void embed(NSString *app, const std::string &assets, std::set<std::string> &used
                 bool widget = false;
                 for (NSString *folder in widgetFolders) if ([rel hasPrefix:folder]) widget = true;
                 RewriteReport stats;
-                stats.collectStandIns = [rel containsString:@".appex/"];
+                stats.collectStandIns = true;
                 image.data = encore_rewrite_macho(std::move(image.data), settings, ref.findings, source, widget, stats);
-                if (stats.standIns) {
-                    auto names = [NSMutableArray array];
-                    for (auto &name : stats.standInNames) [names addObject:text(name)];
-                    review.standIns[rel] = @{@"count":@(stats.standIns), @"extension_symbols":names};
-                }
+                review.recordSymbols(rel, stats);
             }
             image.data = ipa::embedPaths(std::move(image.data), rel.UTF8String, used, system);
             if (system.packs && rewrite) image.data = encore_redirect_runtime(std::move(image.data), false);

@@ -25,9 +25,25 @@ struct Review {
     NSMutableDictionary *longHeaders = [NSMutableDictionary dictionary];
     NSMutableArray *embedded = [NSMutableArray array];
     NSMutableDictionary *standIns = [NSMutableDictionary dictionary];
+    NSMutableDictionary *missingSymbols = [NSMutableDictionary dictionary];
     int checkedPaths = 0;
 
     Review(const target::System &s, std::string folder) : system(s), assets(std::move(folder)) {}
+
+    void recordSymbols(NSString *file, const RewriteReport &report) {
+        auto names = [](const std::set<std::string> &symbols) {
+            auto result = [NSMutableArray arrayWithCapacity:symbols.size()];
+            for (const auto &name : symbols) [result addObject:text(name)];
+            return result;
+        };
+        if (!report.missingNames.empty()) missingSymbols[file] = names(report.missingNames);
+        if (report.standIns) {
+            auto symbols = names(report.standInNames);
+            // Retain the extension-only field for existing report readers.
+            standIns[file] = @{@"count":@(report.standIns), @"symbols":symbols,
+                               @"extension_symbols":[file containsString:@".appex/"] ? symbols : @[]};
+        }
+    }
 
     // Check the final paths, including weak loads and references from one
     // embedded library to another. Only accept the paths produced by embedPaths.
@@ -181,7 +197,7 @@ struct Review {
         if (skippedABI) summary = [summary stringByAppendingFormat:@" 另有 %d 项新版入口因架构差异保留原调用。", skippedABI];
         if (longHeaders.count) summary = [summary stringByAppendingFormat:@" %lu 个可执行文件的头部超过 16 KiB。", (unsigned long)longHeaders.count];
         return @{@"embedded_libraries":embedded, @"embedded_loads_checked":@(checkedPaths),
-                 @"oversized_headers":longHeaders, @"stand_ins":standIns,
+                 @"oversized_headers":longHeaders, @"stand_ins":standIns, @"missing_symbols":missingSymbols,
                  @"summary":summary, @"output_images":images, @"newer_binary_minimums":newer,
                  @"component_key":text(system.key), @"swift_pack_redirects":@(packCalls),
                  @"swift_type_lookups":@{@"routed":@(lookups), @"version2_routed":@(versioned),

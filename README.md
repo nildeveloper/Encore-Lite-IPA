@@ -19,7 +19,7 @@
 | --- | --- |
 | iOS 16.x | 共用 iOS 16 组件，按需加入 Swift 和 UIKit 兼容库 |
 | iOS 17.0.x ～ 17.3.x | 按次版本分别使用 17.0、17.1、17.2、17.3 组件 |
-| 其他版本 | 当前采用的 Encore-Lite 0.5.5 未提供对应组件 |
+| 其他版本 | 当前采用的 Encore-Lite 0.5.7 未提供对应组件 |
 
 工具以运行它的设备为目标，自动查询本机系统共享缓存，不限制机型。自检失败时会显示原因并暂停导出，可以点 **重新检测本机系统** 重试。
 
@@ -39,10 +39,10 @@
 
 ### 本地构建
 
-工具版本为 `0.1.0`，最低部署版本为 iOS 16.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.5.5_iphoneos-arm64.deb) 获取 Encore-Lite 0.5.5 的 `iphoneos-arm64` 软件包。
+工具版本为 `0.1.0`，最低部署版本为 iOS 16.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.5.7_iphoneos-arm64.deb) 获取 Encore-Lite 0.5.7 的 `iphoneos-arm64` 软件包。
 
 ```bash
-python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.5.5-official.deb
+python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.5.7-official.deb
 make package
 ```
 

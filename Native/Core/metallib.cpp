@@ -1059,18 +1059,21 @@ Bytes fixOffsets(Module &m) {
     fail("offsets did not converge");
 }
 
-Bytes convertBlob(const Bytes &blob) {
+// `again`: converted by us before, and only the triple is wrong.
+Bytes convertBlob(const Bytes &blob, bool again) {
     check(load<u32>(blob, 0) == 0x0B17C0DE, "no bitcode wrapper");
     u32 version = load<u32>(blob, 4), offset = load<u32>(blob, 8), size = load<u32>(blob, 12), cpu = load<u32>(blob, 16);
     Arena arena;
     Module m = parseBitcode(slice(blob, offset, (size_t)offset + size), arena);
     Item *mod = moduleBlock(m);
-    for (Item *it : mod->items) if (it->isRecord() && it->code == 2) it->ops = bytesOf("air64-apple-ios16.7.0");
-    stripAttributes(mod);
-    poisonToUndef(mod);
-    rewriteModule(m, mod, arena);
-    convertSamplers(m, mod);
-    fixMetadataKinds(mod, arena);
+    for (Item *it : mod->items) if (it->isRecord() && it->code == 2) it->ops = bytesOf("air64-apple-ios16.0.0");
+    if (!again) {
+        stripAttributes(mod);
+        poisonToUndef(mod);
+        rewriteModule(m, mod, arena);
+        convertSamplers(m, mod);
+        fixMetadataKinds(mod, arena);
+    }
     ModuleMetadata valid(mod);
     Bytes bc = fixOffsets(m), out(20);
     store<u32>(out, 0, 0x0B17C0DE); store<u32>(out, 4, version); store<u32>(out, 8, 20);
@@ -1171,13 +1174,17 @@ MetallibResult encore_retarget_metallib(const std::vector<uint8_t> &data) {
     if (data.size() < 4 || memcmp(data.data(), "MTLB", 4)) return result;
     try {
         Library L = readLibrary(data);
+        // Until 0.5.5 this said iOS 16.7, and an older 16 refuses that (issue 91): those are done again when the patch is updated.
+        const bool ours = load<uint16_t>(L.header, 0x0c) == 16 && load<uint16_t>(L.header, 0x0e) == 7;
         for (auto &f : L.functions) {
             const Bytes &v = f.tags.at(tag("VERS"));
             auto air = std::make_pair(load<uint16_t>(v, 0), load<uint16_t>(v, 2)), lang = std::make_pair(load<uint16_t>(v, 4), load<uint16_t>(v, 6));
-            if (air <= std::make_pair<uint16_t, uint16_t>(2, 5) && lang <= std::make_pair<uint16_t, uint16_t>(3, 0)) continue;
+            const std::pair<uint16_t, uint16_t> lastAir(2, 5), lastLang(3, 0);
+            const bool again = ours && air == lastAir && lang == lastLang;
+            if (air <= lastAir && lang <= lastLang && !again) continue;
             // RealityKit's shader API does not exist on iOS 16: shims/mobile/MetalVersions.m refuses those functions.
             if (memmem(f.blob.data(), f.blob.size(), "realitykit", 10)) { result.failed++; continue; }
-            try { f.blob = convertBlob(f.blob); }
+            try { f.blob = convertBlob(f.blob, again); }
             catch (const std::exception &e) { result.failed++; result.reasons.push_back(e.what()); continue; }
             Bytes version(8); store<uint16_t>(version, 0, 2); store<uint16_t>(version, 2, 5); store<uint16_t>(version, 4, 3); store<uint16_t>(version, 6, 0);
             f.tags[tag("VERS")] = version;
@@ -1185,7 +1192,7 @@ MetallibResult encore_retarget_metallib(const std::vector<uint8_t> &data) {
         }
         if (!result.converted) return result;
         store<uint16_t>(L.header, 8, 7);                // an AIR 2.5 library
-        store<uint16_t>(L.header, 0x0c, 16); store<uint16_t>(L.header, 0x0e, 7);
+        store<uint16_t>(L.header, 0x0c, 16); store<uint16_t>(L.header, 0x0e, 0);
         result.data = writeLibrary(L);
     } catch (const std::exception &e) {
         result.data.clear(); result.converted = 0; result.reasons.push_back(e.what());

@@ -38,6 +38,7 @@ def check(ipa):
                 assert bundled == source.read_bytes(), source.name
         manifest = json.loads((app / 'Components.json').read_bytes())
         assert set(manifest) == {'package_version', 'component_keys', 'components_hash', 'archive_size'}
+        assert manifest['package_version'] == json.loads((ROOT / 'Native/Upstream.json').read_bytes())['release']
         assert manifest['component_keys'] == ['16', '17.0', '17.1', '17.2', '17.3']
         assert os.access(exe, os.X_OK)
         assert subprocess.check_output(['lipo', '-archs', exe], text=True).strip() == 'arm64'

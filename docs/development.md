@@ -2,10 +2,10 @@
 
 ## 首次构建
 
-在项目根目录执行命令。需要 macOS Command Line Tools、Python 3.9 或更新版本，以及 Encore-Lite 0.5.5 的 `iphoneos-arm64` 官方 deb。工具只读取该文件，不会安装 deb。校验值固定在 [prepare_assets.py](../Tools/prepare_assets.py) 中。
+在项目根目录执行命令。需要 macOS Command Line Tools、Python 3.9 或更新版本，以及 Encore-Lite 0.5.7 的 `iphoneos-arm64` 官方 deb。工具只读取该文件，不会安装 deb。校验值和上游版本固定在 [Upstream.json](../Native/Upstream.json) 中。
 
 ```bash
-python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.5.5-official.deb
+python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.5.7-official.deb
 python3 -B Tests/check_project.py
 python3 -B Tests/check_targets.py
 make package
@@ -18,7 +18,7 @@ make package
 
 ## 组件压缩与加载
 
-[上游打包脚本](https://github.com/px86-dev/Encore-Lite/blob/45d16b318bd9a456edacd2f6c94522c17086477b/tweak/build.py#L180-L193) 将 deb 的数据打成 `data.tar.xz`。本项目保留五套组件的全部 40 个文件，按文件名将不同版本的同名文件排在一起，写入无压缩 ZIP，再整体压缩为 `Components.xz`。XZ 使用预设 6，解码字典为 8 MiB。IPA 本身仍是标准 ZIP。
+[上游打包脚本](https://github.com/px86-dev/Encore-Lite/blob/299a9d6605dbff9cf04c24a26c7b33092bcaa374/tweak/build.py#L189-L202) 将 deb 的数据打成 `data.tar.xz`。本项目保留五套组件的全部 40 个文件，按文件名将不同版本的同名文件排在一起，写入无压缩 ZIP，再整体压缩为 `Components.xz`。XZ 使用预设 6，解码字典为 8 MiB。IPA 本身仍是标准 ZIP。
 
 每次导出时，App 先校验组件包 SHA-256，再用系统 Compression 流式解压到任务目录，核对解压长度。临时 ZIP 约占 40.3 MiB，ZIPFoundation 仅提取本机对应的目录并校验 CRC。提取结束或失败都会清理临时 ZIP。更新组件后请重新生成 `Components.xz` 和 `Components.json`，切换旧版构建目录时先执行 `make clean`。
 
@@ -43,7 +43,7 @@ shasum -a 256 -c Encore-Lite-IPA-0.1.0.ipa.sha256
 
 ## 源码边界
 
-上游基线为 [Encore-Lite 0.5.5](https://github.com/px86-dev/Encore-Lite/tree/45d16b318bd9a456edacd2f6c94522c17086477b)。原始实现见 [exportApp 与 makeStandalone](https://github.com/px86-dev/Encore-Lite/blob/45d16b318bd9a456edacd2f6c94522c17086477b/tweak/patcher/main.mm#L1125)。
+上游基线为 [Encore-Lite 0.5.7](https://github.com/px86-dev/Encore-Lite/tree/299a9d6605dbff9cf04c24a26c7b33092bcaa374)。原始实现见 [exportApp 与 makeStandalone](https://github.com/px86-dev/Encore-Lite/blob/299a9d6605dbff9cf04c24a26c7b33092bcaa374/tweak/patcher/main.mm#L1193-L1319)。
 
 | 位置 | 职责 |
 | --- | --- |
@@ -69,6 +69,8 @@ shasum -a 256 -c Encore-Lite-IPA-0.1.0.ipa.sha256
 先核对 `target`、`reference`、`component_key` 和 `application.minimum_target`。应用及扩展的变动见 `application.removed`、`extension_points`、`device_restrictions_removed` 和 `stale_metadata_removed`，这些字段都在 `application` 内。
 
 `embedded_libraries` 和 `embedded_loads_checked` 记录兼容库及路径核对情况。`oversized_headers` 提醒部分设备可能拒绝头部超过 16 KiB 的程序。`required_loads_outside_cache`、`remaining_import_risks`、`unverified` 记录未在缓存中找到的库、存在风险的导入和无法确认的项目。`stand_ins`、`async_stubs` 和 `weakened` 反映占位和强弱变化。工具不保证所有自带框架的运行时搜索路径可用。
+
+`missing_symbols` 按文件列出改写时找不到提供方、转成弱导入的符号，后续可能由占位实现接管。`stand_ins` 中的 `symbols` 列出占位符号，原 `extension_symbols` 保留扩展专用语义。两类名称按上游规则过滤、去重，每个文件每类最多记录 250 个。判断最终风险请结合 `remaining_import_risks`。
 
 `check_project.py` 核对工程引用、组件清单及上游片段。`check_targets.py` 在 Mac 上链接仅用于测试的内存模拟缓存，验证自检失败时停止导出，并用最小 Mach-O 测试 16.0、16.7.12、17.0.3、17.1.2、17.2、17.3.1 分支。最终验收还需在对应真机上测试本机读取、导出、重签或宿主导入、冷启动及关键功能。
 

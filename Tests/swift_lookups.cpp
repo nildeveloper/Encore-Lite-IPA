@@ -105,5 +105,26 @@ int main() {
     }
     s.standaloneSwiftLookups = false;
     assert(!encore_needs_rewrite(fixture(1, false), s, {}, systemExports));
+    // An availability check alone must not opt every app into the SwiftUI fallback.
+    auto check = fixture(1, false);
+    const char availability[] = "__availability_version_check";
+    memcpy(check.data() + 1280, availability, sizeof availability);
+    s.compatExports.insert("_encore_perception_check");
+    assert(encore_loads(check) == std::vector<std::string>({core, bundled}));
+    auto routed = [&](const Bytes &input) {
+        return encore_parse_imports(run(input, s)).entries.front().name;
+    };
+    assert(routed(check) == availability);
+    auto section = check;
+    const char create[] = "_$s7SwiftUI7SectionV6create10isExpanded7content6header6footerACyxq_q0_GAA7BindingVySbGSg_q_xq0_tFZ";
+    put(section, 1060, (400u << 9) | 1u);
+    memcpy(section.data() + 1680, create, sizeof create);
+    assert(routed(section) == "_encore_perception_check");
+    const char module[] = "\0SwiftUIIntrospect", type[] = "\0PlatformViewVersion";
+    memcpy(check.data() + 1800, module, sizeof module);
+    assert(routed(check) == availability);
+    memcpy(check.data() + 1900, type, sizeof type);
+    assert(routed(check) == "_encore_perception_check");
+    std::cout << "SwiftUI Section and Introspect checks OK\n";
     std::cout << "Swift lookups OK (formats 1/2/3, addends, weak imports, shared names, arm64e, missing exports)\n";
 }

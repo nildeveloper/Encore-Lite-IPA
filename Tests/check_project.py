@@ -10,6 +10,7 @@ from zipfile import ZipFile, ZIP_STORED
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'EncoreIPA.xcodeproj'
+UPSTREAM = json.loads((ROOT / 'Native/Upstream.json').read_text())
 MANIFEST = json.loads((ROOT / 'Resources/Components.json').read_text())
 
 
@@ -48,7 +49,7 @@ def project():
     for item in objs.values():
         if item.get('path', '').endswith('.mm'):
             assert item['lastKnownFileType'] == 'sourcecode.cpp.objcpp'
-    for path, digest in json.loads((ROOT / 'Native/Upstream.json').read_text())['official_sha256'].items():
+    for path, digest in UPSTREAM['official_sha256'].items():
         assert sha256((ROOT / 'Native/Official' / path).read_bytes()).hexdigest() == digest, path
     package, = root['packageReferences']
     assert objs[package]['requirement']['version'] == '0.9.19'
@@ -57,7 +58,9 @@ def project():
 
 def assets():
     assert set(MANIFEST) == {"package_version", "component_keys", "components_hash", "archive_size"}
-    assert MANIFEST['package_version'] == '0.5.5'
+    assert MANIFEST['package_version'] == UPSTREAM['release']
+    deb = f"dev.px86.encore-lite_{UPSTREAM['release']}_iphoneos-arm64.deb"
+    assert deb in (ROOT / '.github/workflows/release.yml').read_text()
     payload = (ROOT / 'Resources/Components.xz').read_bytes()
     assert sha256(payload).hexdigest() == MANIFEST['components_hash']
     raw = lzma.decompress(payload, format=lzma.FORMAT_XZ)
