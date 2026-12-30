@@ -5,10 +5,11 @@ static const char *const kProvided17[] = {
     "/usr/lib/EncoreApps16.dylib", "/usr/lib/swift/libswift_errno.dylib", "/usr/lib/swift/libswift_stdio.dylib", "/usr/lib/swift/libswift_signal.dylib",
 };
 static const ELSystem kSystem17 = {
-    .major = 17, .newestMinor = 3, .byMinor = true,
+    .major = 17, .oldestMinor = 0, .newestMinor = 3, .byMinor = true,
     .provided = kProvided17, .providedCount = sizeof kProvided17 / sizeof *kProvided17,
     // The section iOS 17's Swift reads an app's own conformance lookups from (newerHooks in ../patcher/rewrite.cpp).
     .runtimeHooks = "__swift59_hooks",
     // A patched app no longer says what the names were that nothing had, so what the library of a new version has for them would not be found.
     .fromOriginals = true, .uikit = false, .packs = false, .arriveLate = true,
+    .capabilities = ELCapLegacy,
 };

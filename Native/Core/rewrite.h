@@ -48,11 +48,17 @@ struct RewriteSettings {
     std::vector<std::string> reexportedLibraries;            // by the compat library
     std::unordered_set<std::string> catalog;                 // "leaf\tsymbol"
     std::string runtimeHooks;                                // the section this system's Swift reads replacements from; empty: leave it
-    bool standaloneSwiftLookups = false;                     // use the iOS 17.3 wrappers for direct Swift type lookups
+    bool standaloneSwiftLookups = false;                     // use the iOS 17 wrappers for direct Swift type lookups
+    // Of the app at hand: what its own libraries pass on from the system, symbol by symbol (encore_parse_reexports): library, name, where from.
+    std::map<std::string, std::map<std::string, std::string>> passedOn;
+    // Of the app at hand too: it counts on iOS 26 for Span. Apps for older systems load that from a library of their own (encore_loads_span), which
+    // the App Store leaves out for a phone that reports iOS 26 or later.
+    bool lacksSpan = false;
+    bool preferHostProviders = false;                        // route moved symbols to this OS's overlays before Encore
 };
 
 // Match only direct imports from Apple's Swift runtime, never re-exports or bundled substitutes.
-const char *encore_swift_lookup_wrapper(const Import &entry);
+bool encore_is_swift_lookup(const Import &entry);
 bool encore_plain_arm64(const Bytes &data);
 
 struct RewriteReport {
@@ -62,6 +68,9 @@ struct RewriteReport {
 };
 
 std::string encore_library_leaf(const std::string &path);
+// Whether a program, or its load commands alone, cannot start without the app's own copy of Swift's Span library, and that library's file name.
+extern const char *const kSpanLibrary;
+bool encore_loads_span(const Bytes &commands);
 bool encore_is_macho(const Bytes &data);
 bool encore_is_executable(const Bytes &data);
 bool encore_has_rpath(const Bytes &data, const std::string &rpath);
@@ -72,6 +81,13 @@ Bytes encore_redirect_runtime(Bytes original, bool own);
 uint64_t encore_header_size(const Bytes &data, const std::map<std::string, std::string> &paths);
 uint64_t encore_header_room(const Bytes &data);
 bool encore_is_encrypted(const Bytes &data);
+// An asynchronous function that was missing is a stand-in under another name, so a library that has it later does not reach a program that is patched
+// already. Whether `exports` has one of those now: the table of symbols still says what was meant.
+bool encore_can_replace_stand_ins(const Bytes &d, const std::unordered_set<std::string> &exports);
+// Generic types and conformances get what Swift makes of them from a cache. Programs built for iOS 16 or later may leave the room for it to
+// the runtime; iOS 15's takes it from the program, at address 0 then (Claude). Gives each of them room, in memory after the last segment
+// that can be written; the file stays as long as it is. Returns how many.
+size_t encore_give_caches(Bytes &d);
 // Throws std::runtime_error when there are no fixups. Entries of a program with classic fixups can only be read (format 0).
 ImportTable encore_parse_imports(const Bytes &data);
 // Symbols a library passes on from another one, each by itself, through its table of exports (format 4: only the library can be changed).

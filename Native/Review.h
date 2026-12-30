@@ -26,9 +26,17 @@ struct Review {
     NSMutableArray *embedded = [NSMutableArray array];
     NSMutableDictionary *standIns = [NSMutableDictionary dictionary];
     NSMutableDictionary *missingSymbols = [NSMutableDictionary dictionary];
+    NSMutableDictionary *instructions = [NSMutableDictionary dictionary];
+    size_t instructionsLeft = 0;
     int checkedPaths = 0;
 
     Review(const target::System &s, std::string folder) : system(s), assets(std::move(folder)) {}
+
+    void recordInstructions(NSString *file, Fitted result) {
+        if (!result.replaced && !result.left) return;
+        instructions[file] = @{@"replaced":@(result.replaced), @"left":@(result.left)};
+        instructionsLeft += result.left;
+    }
 
     void recordSymbols(NSString *file, const RewriteReport &report) {
         auto names = [](const std::set<std::string> &symbols) {
@@ -106,7 +114,7 @@ struct Review {
     void compare(NSString *file, const ImportTable &before, const ImportTable &after, bool plainArm64) {
         if (before.entries.size() != after.entries.size()) {
             for (const auto &entry : before.entries)
-                if (!system.packs && plainArm64 && encore_swift_lookup_wrapper(entry))
+                if (!system.packs && plainArm64 && encore_is_swift_lookup(entry))
                     throw std::runtime_error("无法核对 Swift 类型解析入口，导入表长度发生变化");
             [incomparable addObject:file];
             return;
@@ -116,17 +124,17 @@ struct Review {
             if (system.packs) {
                 if (original.name != now.name && (now.name == "_$encoreGenericMetadata" ||
                                                    now.name == "_$encoreWitnessTable")) packCalls++;
-            } else if (const char *wrapper = encore_swift_lookup_wrapper(original)) {
+            } else if (encore_is_swift_lookup(original)) {
                 if (!plainArm64) {
-                    if (original.name != wrapper) skippedABI++;
-                } else if (original.format == 0 && original.name == wrapper && now.library == original.library) {
+                    if (original.name.back() == '2') skippedABI++;
+                } else if (original.format == 0 && original.name.back() != '2' && now.library == original.library) {
                     classicUnchanged++;
                 } else {
-                    if (now.name != wrapper || now.weak != original.weak ||
+                    if (now.name != original.name || now.weak != original.weak ||
                         filename(now.library) != filename(compat) || now.library.find("/e/") == std::string::npos)
                         throw std::runtime_error("Swift 类型解析入口未正确连接到内置兼容库 " + original.name);
                     lookups++;
-                    if (original.name != wrapper) versioned++;
+                    if (original.name.back() == '2') versioned++;
                 }
             }
             bool weakened = !original.weak && now.weak;
@@ -195,6 +203,7 @@ struct Review {
             @"已检查 %lu 个二进制。%@。强引用未解析 %d 项，弱引用未解析 %d 项，无法确认 %d 项。强转弱 %d 项，异步占位替换 %d 项。必需库未在缓存中找到 %lu 项。",
             (unsigned long)images.count, swift, strong, weakMissing, uncertain, weak, stubs, (unsigned long)loads.count];
         if (skippedABI) summary = [summary stringByAppendingFormat:@" 另有 %d 项新版入口因架构差异保留原调用。", skippedABI];
+        if (instructionsLeft) summary = [summary stringByAppendingFormat:@" 仍有 %zu 条本机可能不支持的指令。", instructionsLeft];
         if (longHeaders.count) summary = [summary stringByAppendingFormat:@" %lu 个可执行文件的头部超过 16 KiB。", (unsigned long)longHeaders.count];
         return @{@"embedded_libraries":embedded, @"embedded_loads_checked":@(checkedPaths),
                  @"oversized_headers":longHeaders, @"stand_ins":standIns, @"missing_symbols":missingSymbols,
@@ -204,7 +213,7 @@ struct Review {
                                          @"version2_skipped_abi":@(skippedABI), @"classic_unchanged":@(classicUnchanged),
                                          @"runtime_verified":@NO},
                  @"import_changes":changes, @"incomparable":incomparable, @"remaining_import_risks":risks,
-                 @"required_loads_outside_cache":loads, @"metal":shaders, @"weakened":@(weak),
+                 @"required_loads_outside_cache":loads, @"metal":shaders, @"instructions":instructions, @"weakened":@(weak),
                  @"async_stubs":@(stubs), @"strong_unresolved":@(strong), @"weak_unresolved":@(weakMissing),
                  @"unverified":@(uncertain)};
     }

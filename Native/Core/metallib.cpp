@@ -931,7 +931,11 @@ struct ModuleMetadata {
 
 struct Added { i64 consts = 0, metadata = 0, metadataFirst = 0; };
 
-Added setAirVersions(Item *mod, Context &ctx, Arena &arena) {
+// What a system's compiler reads: iOS 16 AIR 2.5 of Metal 3.0, iOS 15 AIR 2.4 of Metal 2.4.
+struct Compiler { uint16_t system, air, language, languageMinor, file; const char *triple; };
+const Compiler kCompilers[] = {{16, 5, 3, 0, 7, "air64-apple-ios16.0.0"}, {15, 4, 2, 4, 6, "air64-apple-ios15.0.0"}};
+
+Added setAirVersions(Item *mod, Context &ctx, Arena &arena, const Compiler &target) {
     ModuleMetadata md(mod);
     if (!md.named.count("air.version")) return {};
     const i64 before = md.count();
@@ -969,8 +973,8 @@ Added setAirVersions(Item *mod, Context &ctx, Arena &arena) {
         for (size_t k = 0; k < 3; k++) { u64 id = (u64)valueNode(values[k]) + 1; ops.at(skip + k) = id; }
         node->ops = ops;
     };
-    retarget("air.version", {2, 5, 0}, 0);
-    if (md.named.count("air.language_version")) retarget("air.language_version", {3, 0, 0}, 1);
+    retarget("air.version", {2, target.air, 0}, 0);
+    if (md.named.count("air.language_version")) retarget("air.language_version", {target.language, target.languageMinor, 0}, 1);
     return {added, next - before, before};
 }
 
@@ -987,12 +991,12 @@ void shiftFunctionMetadata(Item *fb, i64 firstId, i64 by) {
     }
 }
 
-void rewriteModule(Module &m, Item *mod, Arena &arena) {
+void rewriteModule(Module &m, Item *mod, Arena &arena, const Compiler &target) {
     Context ctx(mod, m.top);
     auto bodies = find(mod, FUNCTION);
     std::vector<std::unique_ptr<Function>> functions;
     for (size_t i = 0; i < bodies.size(); i++) functions.push_back(decodeFunction(ctx, arena, bodies[i], i));
-    Added added = setAirVersions(mod, ctx, arena);
+    Added added = setAirVersions(mod, ctx, arena, target);
     int total = 0;
     for (auto &F : functions) total += lowerUnaryOps(*F) + stripPhiFlags(*F) + lowerFunnelShifts(*F);
     if (!ctx.lowered.empty()) {         // an intrinsic the old LLVM does not know must not stay declared under its name
@@ -1060,17 +1064,17 @@ Bytes fixOffsets(Module &m) {
 }
 
 // `again`: converted by us before, and only the triple is wrong.
-Bytes convertBlob(const Bytes &blob, bool again) {
+Bytes convertBlob(const Bytes &blob, bool again, const Compiler &target) {
     check(load<u32>(blob, 0) == 0x0B17C0DE, "no bitcode wrapper");
     u32 version = load<u32>(blob, 4), offset = load<u32>(blob, 8), size = load<u32>(blob, 12), cpu = load<u32>(blob, 16);
     Arena arena;
     Module m = parseBitcode(slice(blob, offset, (size_t)offset + size), arena);
     Item *mod = moduleBlock(m);
-    for (Item *it : mod->items) if (it->isRecord() && it->code == 2) it->ops = bytesOf("air64-apple-ios16.0.0");
+    for (Item *it : mod->items) if (it->isRecord() && it->code == 2) it->ops = bytesOf(target.triple);
     if (!again) {
         stripAttributes(mod);
         poisonToUndef(mod);
-        rewriteModule(m, mod, arena);
+        rewriteModule(m, mod, arena, target);
         convertSamplers(m, mod);
         fixMetadataKinds(mod, arena);
     }
@@ -1169,8 +1173,8 @@ Bytes writeLibrary(const Library &L) {
 
 } // namespace
 
-MetallibResult encore_retarget_metallib(const std::vector<uint8_t> &data) {
-    MetallibResult result;
+MetallibResult encore_retarget_metallib(const std::vector<uint8_t> &data, int system) {
+    MetallibResult result; const Compiler &target = kCompilers[system == 15];
     if (data.size() < 4 || memcmp(data.data(), "MTLB", 4)) return result;
     try {
         Library L = readLibrary(data);
@@ -1179,20 +1183,20 @@ MetallibResult encore_retarget_metallib(const std::vector<uint8_t> &data) {
         for (auto &f : L.functions) {
             const Bytes &v = f.tags.at(tag("VERS"));
             auto air = std::make_pair(load<uint16_t>(v, 0), load<uint16_t>(v, 2)), lang = std::make_pair(load<uint16_t>(v, 4), load<uint16_t>(v, 6));
-            const std::pair<uint16_t, uint16_t> lastAir(2, 5), lastLang(3, 0);
+            const std::pair<uint16_t, uint16_t> lastAir(2, target.air), lastLang(target.language, target.languageMinor);
             const bool again = ours && air == lastAir && lang == lastLang;
             if (air <= lastAir && lang <= lastLang && !again) continue;
             // RealityKit's shader API does not exist on iOS 16: shims/mobile/MetalVersions.m refuses those functions.
             if (memmem(f.blob.data(), f.blob.size(), "realitykit", 10)) { result.failed++; continue; }
-            try { f.blob = convertBlob(f.blob, again); }
+            try { f.blob = convertBlob(f.blob, again, target); }
             catch (const std::exception &e) { result.failed++; result.reasons.push_back(e.what()); continue; }
-            Bytes version(8); store<uint16_t>(version, 0, 2); store<uint16_t>(version, 2, 5); store<uint16_t>(version, 4, 3); store<uint16_t>(version, 6, 0);
+            Bytes version(8); store<uint16_t>(version, 0, 2); store<uint16_t>(version, 2, target.air); store<uint16_t>(version, 4, target.language); store<uint16_t>(version, 6, target.languageMinor);
             f.tags[tag("VERS")] = version;
             result.converted++;
         }
         if (!result.converted) return result;
-        store<uint16_t>(L.header, 8, 7);                // an AIR 2.5 library
-        store<uint16_t>(L.header, 0x0c, 16); store<uint16_t>(L.header, 0x0e, 0);
+        store<uint16_t>(L.header, 8, target.file);
+        store<uint16_t>(L.header, 0x0c, target.system); store<uint16_t>(L.header, 0x0e, 0);
         result.data = writeLibrary(L);
     } catch (const std::exception &e) {
         result.data.clear(); result.converted = 0; result.reasons.push_back(e.what());

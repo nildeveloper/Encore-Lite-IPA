@@ -7,7 +7,8 @@ static const char *const kProvided16[] = {
     "/System/Library/Frameworks/ContactProvider.framework/ContactProvider",
 };
 static const ELSystem kSystem16 = {
-    .major = 16, .newestMinor = -1, .byMinor = false,
+    .major = 16, .oldestMinor = 0, .newestMinor = -1, .byMinor = false,
     .provided = kProvided16, .providedCount = sizeof kProvided16 / sizeof *kProvided16,
     .runtimeHooks = "", .fromOriginals = false, .uikit = true, .packs = true, .arriveLate = false,
+    .capabilities = ELCapLegacy,
 };

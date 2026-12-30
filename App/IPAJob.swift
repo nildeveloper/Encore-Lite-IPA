@@ -10,7 +10,7 @@ struct ExportTarget {
             throw JobError("无法识别系统版本 \(version)")
         }
         guard let key = ELBridge.componentKey(packed) else {
-            throw JobError("官方组件不支持 iOS \(version)，支持范围为 16.x 和 17.0～17.3.x")
+            throw JobError("独立 IPA 导出不支持 iOS \(version)，支持范围为 16.x 和 17.0～17.3.x")
         }
         self.version = version
         self.device = device

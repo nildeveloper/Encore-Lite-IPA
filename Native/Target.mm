@@ -15,10 +15,28 @@ static std::string systemValue(const char *key) {
 std::string machine() { return systemValue("hw.machine"); }
 std::string build() { return systemValue("kern.osversion"); }
 
+// The export runs on the target device. macOS fixtures have no target CPU.
+Processor processor() {
+    Processor p;
+#if !TARGET_OS_OSX
+    auto knows = [](const char *name) {
+        int value = 0;
+        size_t size = sizeof value;
+        return !sysctlbyname(name, &value, &size, nullptr, 0) && value != 0;
+    };
+    p.crc = knows("hw.optional.armv8_crc32") || knows("hw.optional.arm.FEAT_CRC32");
+    p.atomics = knows("hw.optional.armv8_1_atomics") || knows("hw.optional.arm.FEAT_LSE");
+    p.rcpc = knows("hw.optional.arm.FEAT_LRCPC");
+    p.rcpc2 = knows("hw.optional.arm.FEAT_LRCPC2");
+#endif
+    return p;
+}
+
 System::System(uint32_t v) : version(v) {
     NSOperatingSystemVersion os = {(NSInteger)(v >> 16), (NSInteger)((v >> 8) & 255), (NSInteger)(v & 255)};
     const ELSystem *system = ELSystemFor(os);
-    if (!system) throw std::runtime_error("官方 0.5.7 仅提供 iOS 16.x 及 17.0～17.3.x 组件");
+    if (!system || !(system->capabilities & ELCapExport))
+        throw std::runtime_error("独立 IPA 导出仅支持 iOS 16.x 和 17.0～17.3.x");
     key = std::to_string(system->major);
     if (system->byMinor) key += "." + std::to_string(os.minorVersion);
     libraries.assign(system->provided, system->provided + system->providedCount);

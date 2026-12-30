@@ -13,7 +13,7 @@ def sources(repo, revision):
     def content(path):
         return subprocess.check_output(['git', '-C', repo, 'show', revision + ':' + path])
 
-    for name in ['System.h', 'ios16/system.h', 'ios17/system.h']:
+    for name in ['System.h', 'ios15/system.h', 'ios16/system.h', 'ios17/system.h']:
         yield name, content('tweak/' + name)
     yield 'SystemVersion.h', content('shims/common/SystemVersion.h')
     source = content('tweak/patcher/main.mm').decode()
@@ -35,6 +35,11 @@ def main():
     args.add_argument('--write', action='store_true', help='Update vendored files after reviewing the upstream diff')
     opts = args.parse_args()
     upstream = json.loads((ROOT / 'Native/Upstream.json').read_text())
+    for name, digest in upstream['upstream_core_sha256'].items():
+        path = upstream['core_source'] + '/' + name
+        data = subprocess.check_output(['git', '-C', opts.repo, 'show', upstream['revision'] + ':' + path])
+        if sha256(data).hexdigest() != digest:
+            raise SystemExit('Check upstream core manifest for ' + name)
     for name, data in sources(opts.repo, upstream['revision']):
         if sha256(data).hexdigest() != upstream['official_sha256'][name]:
             raise SystemExit('Check upstream manifest for ' + name)

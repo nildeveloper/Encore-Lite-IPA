@@ -42,8 +42,8 @@ def project():
             assert path.is_relative_to(ROOT) and path.is_file()
     for value in objs[target['buildConfigurationList']]['buildConfigurations']:
         options = objs[value]['buildSettings']
-        assert options['MARKETING_VERSION'] == '0.1.0'
-        assert options['CURRENT_PROJECT_VERSION'] == '1'
+        assert options['MARKETING_VERSION'] == '0.1.1'
+        assert options['CURRENT_PROJECT_VERSION'] == '2'
         assert options['SWIFT_OBJC_BRIDGING_HEADER'] == 'Native/ELBridge.h'
         assert {'-lz', '-lcompression'} <= set(options['OTHER_LDFLAGS'].split())
     for item in objs.values():

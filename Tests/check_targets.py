@@ -28,7 +28,8 @@ def check(work):
         obj = work / (source.name + '.o')
         run(*cpp, '-fobjc-arc', '-c', source, '-o', obj)
         objects.append(obj)
-    run(*cpp, 'Tests/swift_lookups.cpp', work / 'rewrite.cpp.o', work / 'fixups.cpp.o', '-o', work / 'lookups')
+    run(*cpp, 'Tests/swift_lookups.cpp', work / 'rewrite.cpp.o', work / 'fixups.cpp.o',
+        work / 'processor.cpp.o', '-o', work / 'lookups')
     run(work / 'lookups')
 
     swift = ['xcrun', 'swiftc', '-parse-as-library', '-whole-module-optimization', '-emit-object']

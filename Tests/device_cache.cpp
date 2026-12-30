@@ -10,6 +10,7 @@ struct Fixture : ExportSource {
         {"/usr/lib/swift/libswiftCore.dylib", {"_swift_getTypeByMangledNameInContext",
             "_swift_getTypeByMangledNameInContext2", "_swift_getGenericMetadata", "_swift_getWitnessTable"}},
         {"/System/Library/Frameworks/Foundation.framework/Foundation", {"_NSLog"}},
+        {"/System/Library/Frameworks/SwiftUI.framework/SwiftUI", {"_$s7SwiftUI3TabVMn"}},
         {"/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", {"_CGPathCreateMutable"}},
         {"/System/Library/Frameworks/UIKit.framework/UIKit", {"_UIApplicationMain"}}
     };

@@ -30,11 +30,11 @@ NSString *inventoryHash(const Reference &reference) {
     return hex;
 }
 
-static void metal(NSString *path, NSMutableArray *items) {
+static void metal(NSString *path, int major, NSMutableArray *items) {
     NSData *file = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
     if (!file.length) return;
     const auto *p = (const uint8_t *)file.bytes;
-    auto result = encore_retarget_metallib({p, p + file.length});
+    auto result = encore_retarget_metallib({p, p + file.length}, major);
     if (!result.data.empty()) {
         auto bytes = [NSData dataWithBytesNoCopy:result.data.data() length:result.data.size() freeWhenDone:NO];
         if (![bytes writeToFile:path atomically:YES]) throw std::runtime_error("无法写入 Metal 库");
@@ -125,24 +125,36 @@ void embed(NSString *app, const std::string &assets, std::set<std::string> &used
             throw std::runtime_error("目标系统与兼容组件不匹配");
         Reference ref;
         auto settings = ipa::settings(assets.fileSystemRepresentation, system);
+        const auto cpu = target::processor();
         auto &source = *ref.source;
         Review review(system, assets.fileSystemRepresentation);
         auto paths = bundle::filesBelow(app);
         auto widgetFolders = bundle::widgetExtensions(app);
         auto binaries = [NSMutableArray<NSString *> array];
+        settings.lacksSpan = true;
         progress(@"检查架构、加密状态和导入表", 0.02);
         for (NSString *rel in paths) @autoreleasepool {
             current = rel;
             NSString *path = [app stringByAppendingPathComponent:rel];
             if ([rel.pathExtension isEqualToString:@"metallib"]) {
-                metal(path, review.shaders);
+                metal(path, system.version >> 16, review.shaders);
                 continue;
             }
             ipa::Image image(path.fileSystemRepresentation);
             if (image.data.empty()) continue;
             if ([rel isEqualToString:executable] && !encore_is_executable(image.data))
                 throw std::runtime_error("主程序类型无效");
-            ref.collect(image.imports(), image.required);
+            // Resolve the app's own libraries before rewriting any client, regardless of file order.
+            if ([rel.lastPathComponent isEqualToString:@(kSpanLibrary)]) settings.lacksSpan = false;
+            auto table = image.imports();
+            if ([rel containsString:@"Frameworks/"] && !encore_is_executable(image.data)) {
+                for (const auto &entry : table.entries) {
+                    if (entry.format != 4 || !systemPath(entry.library)) continue;
+                    settings.passedOn[encore_library_leaf(rel.UTF8String)][entry.name] =
+                        encore_present_path(entry.library, source);
+                }
+            }
+            ref.collect(table, image.required);
             [binaries addObject:rel];
         }
         if (![binaries containsObject:executable]) throw std::runtime_error("未找到有效的 arm64 主程序");
@@ -176,6 +188,7 @@ void embed(NSString *app, const std::string &assets, std::set<std::string> &used
                 image.data = encore_rewrite_macho(std::move(image.data), settings, ref.findings, source, widget, stats);
                 review.recordSymbols(rel, stats);
             }
+            review.recordInstructions(rel, encore_fit_processor(image.data, cpu));
             image.data = ipa::embedPaths(std::move(image.data), rel.UTF8String, used, system);
             if (system.packs && rewrite) image.data = encore_redirect_runtime(std::move(image.data), false);
             image.inspect();

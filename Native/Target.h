@@ -1,4 +1,5 @@
 #pragma once
+#include "Core/processor.h"
 #include "Core/rewrite.h"
 
 namespace target {
@@ -19,6 +20,7 @@ inline bool systemPath(const std::string &s) { return starts(s, "/System/Library
 inline std::string filename(const std::string &s) { return s.substr(s.rfind('/') + 1); }
 std::string machine();
 std::string build();
+Processor processor();
 
 struct Reference {
     Reference();

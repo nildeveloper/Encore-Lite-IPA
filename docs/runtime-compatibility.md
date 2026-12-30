@@ -8,16 +8,18 @@
 
 ## iOS 17.0 ～ 17.3
 
-按次版本选择兼容库，并使用上游定义的 `__swift59_hooks`。本项目还对普通 arm64 直接从系统 `libswiftCore.dylib` 导入的以下类型查找入口做了适配。
+按次版本选择兼容库，并使用上游定义的 `__swift59_hooks`。Encore-Lite 0.6.5 的四套 iOS 17 组件均导出了两代 Swift 类型查找入口。对普通 arm64 直接从系统 `libswiftCore.dylib` 导入的以下符号，工具只将提供方改为内嵌的 `EncoreApps16.dylib`。
 
-| 导入名称 | 兼容库提供的入口 |
-| --- | --- |
-| `swift_getTypeByMangledNameInContext2` | `swift_getTypeByMangledNameInContext` |
-| `swift_getTypeByMangledNameInContextInMetadataState2` | `swift_getTypeByMangledNameInContextInMetadataState` |
+- `swift_getTypeByMangledNameInContext` 和 `swift_getTypeByMangledNameInContext2`
+- `swift_getTypeByMangledNameInContextInMetadataState` 和 `swift_getTypeByMangledNameInContextInMetadataState2`
 
-对应的原入口也可由兼容库接收。两代入口对上下文指针的约定存在差异，arm64e 保留原调用。应用自带同名库、重导出以及仅引用旧入口且无需转换的传统绑定按原方式处理。实现见 [rewrite.cpp](../Native/Core/rewrite.cpp)，复核见 [Review.h](../Native/Review.h)。
+两代入口对上下文指针的约定存在差异，arm64e 保留原调用。应用自带同名库、重导出以及仅引用旧入口且无需转换的传统绑定不参与上述直接转接。实现见 [rewrite.cpp](../Native/Core/rewrite.cpp)，复核见 [Review.h](../Native/Review.h)。
 
-改写保留原有引用强弱及附加值。若目标库缺少必要入口，或者共享符号名无法安全改写，导出会停止。更换 Swift 工具链或组件后，需重新检查调用约定和导出表。
+改写保留原有符号名、引用强弱及附加值，不会截短其他导入共用的字符串。若目标库缺少对应入口，导出会停止。更换 Swift 工具链或组件后，需重新检查调用约定和导出表。
+
+## Swift Span 与框架重导出
+
+首轮扫描记录应用是否自带 `libswiftCompatibilitySpan.dylib`，并收集 `Frameworks` 下各库逐个转发的系统符号。缺少 Span 库时，改写器将对该库的强加载改为弱加载，再按兼容库导出表转接符号。对经过框架转发且没有提供方的符号，报告会记录缺失项和所用的占位实现。
 
 ## 验证
 

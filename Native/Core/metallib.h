@@ -9,5 +9,5 @@ struct MetallibResult {
     std::vector<std::string> reasons;   // why functions were left as they were
 };
 
-// The library with every shader newer than iOS 16's compiler rewritten (metallib.cpp).
-MetallibResult encore_retarget_metallib(const std::vector<uint8_t> &data);
+// The library with every shader newer than the compiler of `system` rewritten (metallib.cpp): 16, which 17 understands too, or 15.
+MetallibResult encore_retarget_metallib(const std::vector<uint8_t> &data, int system = 16);

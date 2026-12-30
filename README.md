@@ -4,6 +4,8 @@
 
 本项目参考并复用了 [Encore-Lite](https://github.com/px86-dev/Encore-Lite) 的核心代码，主要沿用 `makeStandalone` 的独立导出流程。原项目提供从已安装应用导出 IPA 的能力。这里将输入改为本地文件，让未越狱设备也能直接完成处理。项目由社区独立维护。
 
+[0.1.1 更新日志](CHANGELOG.md) · 同步 Encore-Lite 0.6.5，改进 Swift 兼容性和旧设备指令适配。
+
 ## 使用方法
 
 1. 从 [GitHub Releases](https://github.com/nildeveloper/Encore-Lite-IPA/releases) 的 Assets 下载已发布的工具 IPA，或按下方说明自行构建。将工具自签安装到设备，或导入 LiveContainer。
@@ -19,7 +21,7 @@
 | --- | --- |
 | iOS 16.x | 共用 iOS 16 组件，按需加入 Swift 和 UIKit 兼容库 |
 | iOS 17.0.x ～ 17.3.x | 按次版本分别使用 17.0、17.1、17.2、17.3 组件 |
-| 其他版本 | 当前采用的 Encore-Lite 0.5.7 未提供对应组件 |
+| 其他版本 | 不支持独立导出。上游的 iOS 15 组件仅供插件使用 |
 
 工具以运行它的设备为目标，自动查询本机系统共享缓存，不限制机型。自检失败时会显示原因并暂停导出，可以点 **重新检测本机系统** 重试。
 
@@ -30,6 +32,7 @@
 系统缺失的 API、依赖插件运行时的功能、应用权限及宿主环境都可能影响运行。**成功导出只说明文件处理和打包校验完成。**
 
 - 找不到库或符号时，先看报告里的 `required_loads_outside_cache` 和 `strong_unresolved`。
+- 若崩溃日志提示非法指令（`EXC_BAD_INSTRUCTION`），查看报告中 `instructions` 对应文件的 `left` 计数。
 - 启动闪退时，请保留同一次导出的报告和相应的崩溃日志。对外分享前检查文件名、应用标识及设备信息，按需脱敏。
 - **清理处理缓存** 会删除工具内未另存的结果和临时文件。成功后显示「处理缓存已清理」。原始 IPA 和另存到「文件」的副本不受影响。
 
@@ -39,14 +42,14 @@
 
 ### 本地构建
 
-工具版本为 `0.1.0`，最低部署版本为 iOS 16.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.5.7_iphoneos-arm64.deb) 获取 Encore-Lite 0.5.7 的 `iphoneos-arm64` 软件包。
+工具版本为 `0.1.1`，最低部署版本为 iOS 16.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.6.5_iphoneos-arm64.deb) 获取 Encore-Lite 0.6.5 的 `iphoneos-arm64` 软件包。
 
 ```bash
-python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.5.7-official.deb
+python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.6.5-official.deb
 make package
 ```
 
-产物位于 `packages/local.encorelite.ipa_0.1.0.ipa`。日常改动直接运行 `make package` 即可。更多信息见 [开发与验证](docs/development.md) 和 [Swift 运行时兼容说明](docs/runtime-compatibility.md)。
+产物位于 `packages/local.encorelite.ipa_0.1.1.ipa`。日常改动直接运行 `make package` 即可。更多信息见 [开发与验证](docs/development.md) 和 [Swift 运行时兼容说明](docs/runtime-compatibility.md)。
 
 ## 许可与致谢
 

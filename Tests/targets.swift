@@ -6,6 +6,8 @@ struct TargetTests {
     static let fm = FileManager.default
     static let swift = "/usr/lib/swift/libswiftCore.dylib"
     static let observation = "/usr/lib/swift/libswiftObservation.dylib"
+    static let span = "@rpath/libswiftCompatibilitySpan.dylib"
+    static let swiftUI = "/System/Library/Frameworks/SwiftUI.framework/SwiftUI"
 
     // Enough load commands to exercise both regular and version-specific provider selection.
     static func fixture(ios16: Bool) -> Data {
@@ -19,25 +21,31 @@ struct TargetTests {
         }
         var libraries = [swift, observation, "/usr/lib/swift/libswiftSynchronization.dylib",
                          "/System/Library/Frameworks/ImagePlayground.framework/ImagePlayground",
-                         "/System/Library/Frameworks/ContactProvider.framework/ContactProvider"]
+                         "/System/Library/Frameworks/ContactProvider.framework/ContactProvider", span, swiftUI]
         if ios16 { libraries.append("/System/Library/Frameworks/WorkoutKit.framework/WorkoutKit") }
         put(0, 0xfeedfacf); put(4, 0x0100000c); put(12, 2)
         put(16, UInt32(libraries.count + 2))
         var at = 32
         for name in libraries {
-            put(at, 12); put(at + 4, 112); put(at + 8, 24); string(at + 24, name)
+            put(at, name == swiftUI ? 0x80000018 : 12); put(at + 4, 112); put(at + 8, 24); string(at + 24, name)
             at += 112
         }
         put(at, 0x32); put(at + 4, 24); put(at + 8, 2); put(at + 12, 0x110200)
         at += 24
         put(at, 0x80000034); put(at + 4, 16); put(at + 8, 2048); put(at + 12, 1024)
         put(20, UInt32(at + 16 - 32))
-        let names = ["_swift_getGenericMetadata", "_swift_getWitnessTable", "_swift_getTypeByMangledNameInContext2",
-                     "_fixtureMissing", "_fixtureInvalid#Name", ios16 ? "_$s10WorkoutKit0A4PlanVN" : "_swift_task_immediate"]
-        put(2056, 32); put(2060, 128); put(2064, UInt32(names.count)); put(2068, 1)
-        for (i, name) in names.enumerated() {
-            let ordinal = ios16 && i == names.count - 1 ? libraries.count : 1
-            put(2080 + 4 * i, UInt32((i * 80) << 9 | ordinal))
+        let imports = [
+            (swift, "_swift_getGenericMetadata"), (swift, "_swift_getWitnessTable"),
+            (swift, "_swift_getTypeByMangledNameInContext2"), (swift, "_fixtureMissing"),
+            (swift, "_fixtureInvalid#Name"), (span, "_$ss4SpanVMn"), (swiftUI, "_$s7SwiftUI3TabVMn"),
+            (ios16 ? libraries.last! : swift, ios16 ? "_$s10WorkoutKit0A4PlanVN" : "_swift_task_immediate")
+        ]
+        put(2056, 32); put(2060, 128); put(2064, UInt32(imports.count)); put(2068, 1)
+        for (i, entry) in imports.enumerated() {
+            let (library, name) = entry
+            let ordinal = libraries.firstIndex(of: library)! + 1
+            let weak = library == swiftUI ? 0x100 : 0
+            put(2080 + 4 * i, UInt32((i * 80) << 9 | weak | ordinal))
             string(2176 + 80 * i, name)
         }
         return data
@@ -142,6 +150,13 @@ struct TargetTests {
             let missing = details["missing_symbols"] as! [String:[String]]
             precondition(missing["Test"] == ["_fixtureMissing"])
             let changes = details["import_changes"] as! [[String:Any]]
+            for (symbol, weak) in [("_$ss4SpanVMn", false), ("_$s7SwiftUI3TabVMn", true)] {
+                precondition(changes.contains {
+                    $0["source_symbol"] as? String == symbol && $0["symbol"] as? String == symbol &&
+                    ($0["provider"] as? String)?.hasSuffix("/e/EncoreApps16.dylib") == true &&
+                    $0["was_weak"] as? Bool == weak && $0["weak"] as? Bool == weak
+                })
+            }
             let newSymbol = key == "16" ? "_$s10WorkoutKit0A4PlanVN" : "_swift_task_immediate"
             precondition(changes.contains {
                 $0["source_symbol"] as? String == newSymbol &&
@@ -159,6 +174,10 @@ struct TargetTests {
             } else {
                 precondition(!names.contains("EncoreUIKit16.dylib") && !names.contains("libswiftObservation.dylib"))
                 precondition(routes == 0 && lookups["version2_routed"] as? Int == 1)
+                precondition(changes.contains {
+                    $0["source_symbol"] as? String == "_swift_getTypeByMangledNameInContext2" &&
+                    $0["symbol"] as? String == "_swift_getTypeByMangledNameInContext2"
+                })
             }
             if version == "16.0" {
                 let invalid = job.appendingPathComponent("invalid.ipa")
@@ -174,7 +193,7 @@ struct TargetTests {
             }
             print("iOS \(version) -> \(key), \(names.count) embedded files, ZIP verified")
         }
-        for invalid in ["15.8", "17.4", "18.0", "26.1", "17.3.1.2", "17..1", "16", "16.+1", "17.0000", "16.256"] {
+        for invalid in ["15.0", "15.8", "17.4", "18.0", "26.1", "17.3.1.2", "17..1", "16", "16.+1", "17.0000", "16.256"] {
             precondition((try? ExportTarget(version: invalid, device: "a", build: "b")) == nil)
         }
         let failed: [String: Any] = ["available":false, "machine":"test-device", "build":"test-build",

@@ -106,11 +106,29 @@
 			isa = PBXBuildFile;
 			fileRef = 43DE83EDFA11C89BA509CF75 /* Native/Core/metallib.cpp */;
 		};
+		64E651525205A6C87C6984BB /* Native/Core/processor.cpp */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.cpp.cpp;
+			path = "Native/Core/processor.cpp";
+			name = "processor.cpp";
+			sourceTree = "<group>";
+		};
+		D8C18111A12FF681A74FD038 /* processor.cpp in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 64E651525205A6C87C6984BB /* Native/Core/processor.cpp */;
+		};
 		B146FCF65B73626D193B93BC /* Native/Core/metallib.h */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.c.h;
 			path = "Native/Core/metallib.h";
 			name = "metallib.h";
+			sourceTree = "<group>";
+		};
+		D7215D02EFD21FB639371587 /* Native/Core/processor.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Core/processor.h";
+			name = "processor.h";
 			sourceTree = "<group>";
 		};
 		7F092F4EE2F51583D2FC2F43 /* Native/Core/rewrite.cpp */ = {
@@ -249,6 +267,13 @@
 			name = "system.h";
 			sourceTree = "<group>";
 		};
+		4535DA43007547CB8EB521A6 /* Native/Official/ios15/system.h */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.c.h;
+			path = "Native/Official/ios15/system.h";
+			name = "system.h";
+			sourceTree = "<group>";
+		};
 		190C55BA88A79AC970C64682 /* Native/Official/ios17/system.h */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.c.h;
@@ -294,7 +319,7 @@
 		D509E493885298A23C55F83C /* Native */ = {
 			isa = PBXGroup;
 			name = Native;
-			children = ( 190C55BA88A79AC970C64682 /* Native/Official/ios17/system.h */, 115601F3E0D505D0B0AF12CD /* Native/Official/ios16/system.h */, 5FAC19E5DEE7B39562261B5A /* Native/Official/SystemVersion.h */, B33C3389B8422695517FF81C /* Native/Official/System.h */, C2083089F04AAAE1AA922316 /* Native/Official/Bundle.inc */, DF40AFFB3289903923F8B6E4 /* Native/Bundle.h */, 790033AF475EA8C7548E9E7B /* Native/Review.h */, 6A43A8143B4E73EF8276BB18 /* Native/Core/bytes.h */, 84B9AC1AA251319FF8AFDBF1 /* Native/Core/exports.cpp */, A1C142C7EE27A6CF91FCF801 /* Native/Core/fixups.cpp */, 9EC17B26A6AEDACA8D98CE73 /* Native/Core/ipa.cpp */, 5BFB994DEDF8C2258A99F414 /* Native/Core/ipa.h */, 43DE83EDFA11C89BA509CF75 /* Native/Core/metallib.cpp */, B146FCF65B73626D193B93BC /* Native/Core/metallib.h */, 7F092F4EE2F51583D2FC2F43 /* Native/Core/rewrite.cpp */, 0459B468ABC24A2CFAFC2049 /* Native/Core/rewrite.h */, FA228514EA5EB8779621F834 /* Native/ELBridge.h */, F7E82082ECF68354E1252AEB /* Native/ELBridge.mm */, 9DC3BF8EDC6EEA21441DAB70 /* Native/Image.cpp */, 2E0E04567B5B39C9DDF8DBB7 /* Native/Image.h */, 832EFFA51E170BBE0BE58291 /* Native/Target.mm */, 610578CB6EE905849B1792E1 /* Native/Target.h */, );
+			children = ( 190C55BA88A79AC970C64682 /* Native/Official/ios17/system.h */, 115601F3E0D505D0B0AF12CD /* Native/Official/ios16/system.h */, 4535DA43007547CB8EB521A6 /* Native/Official/ios15/system.h */, 5FAC19E5DEE7B39562261B5A /* Native/Official/SystemVersion.h */, B33C3389B8422695517FF81C /* Native/Official/System.h */, C2083089F04AAAE1AA922316 /* Native/Official/Bundle.inc */, DF40AFFB3289903923F8B6E4 /* Native/Bundle.h */, 790033AF475EA8C7548E9E7B /* Native/Review.h */, 6A43A8143B4E73EF8276BB18 /* Native/Core/bytes.h */, 84B9AC1AA251319FF8AFDBF1 /* Native/Core/exports.cpp */, A1C142C7EE27A6CF91FCF801 /* Native/Core/fixups.cpp */, 9EC17B26A6AEDACA8D98CE73 /* Native/Core/ipa.cpp */, 5BFB994DEDF8C2258A99F414 /* Native/Core/ipa.h */, 43DE83EDFA11C89BA509CF75 /* Native/Core/metallib.cpp */, 64E651525205A6C87C6984BB /* Native/Core/processor.cpp */, B146FCF65B73626D193B93BC /* Native/Core/metallib.h */, D7215D02EFD21FB639371587 /* Native/Core/processor.h */, 7F092F4EE2F51583D2FC2F43 /* Native/Core/rewrite.cpp */, 0459B468ABC24A2CFAFC2049 /* Native/Core/rewrite.h */, FA228514EA5EB8779621F834 /* Native/ELBridge.h */, F7E82082ECF68354E1252AEB /* Native/ELBridge.mm */, 9DC3BF8EDC6EEA21441DAB70 /* Native/Image.cpp */, 2E0E04567B5B39C9DDF8DBB7 /* Native/Image.h */, 832EFFA51E170BBE0BE58291 /* Native/Target.mm */, 610578CB6EE905849B1792E1 /* Native/Target.h */, );
 			sourceTree = "<group>";
 		};
 		E89B30AA1DC30A6AD8C34610 /* Resources */ = {
@@ -331,7 +356,7 @@
 		C254B250C2B8ACAB56926D21 /* Sources phase */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = ( 99582E4B2ABE2F5E8ED3EE58 /* ArchiveIO.swift in Sources */, 91CE30564A67C373C9FC6001 /* ContentView.swift in Sources */, 002473A2F48517CD47278BE2 /* EncoreIPAApp.swift in Sources */, BE1398559AF3296D9196BFC0 /* IPAJob.swift in Sources */, 8B07839C458AFEA3DD2F197B /* exports.cpp in Sources */, 8DA9BD8D5A31EBDBFF6B0954 /* fixups.cpp in Sources */, 1B9AE9E8D6FAFC61010FC70E /* ipa.cpp in Sources */, 61D9083D0BA872EF4B8AD04B /* metallib.cpp in Sources */, C635E633149B9AC8264C99C0 /* rewrite.cpp in Sources */, 6B5CB5E07FAB31815217B7BD /* ELBridge.mm in Sources */, EE9F12A70021C65D1ACD866D /* Image.cpp in Sources */, CB883FBC9D6EB445F3169D31 /* Target.mm in Sources */, );
+			files = ( 99582E4B2ABE2F5E8ED3EE58 /* ArchiveIO.swift in Sources */, 91CE30564A67C373C9FC6001 /* ContentView.swift in Sources */, 002473A2F48517CD47278BE2 /* EncoreIPAApp.swift in Sources */, BE1398559AF3296D9196BFC0 /* IPAJob.swift in Sources */, 8B07839C458AFEA3DD2F197B /* exports.cpp in Sources */, 8DA9BD8D5A31EBDBFF6B0954 /* fixups.cpp in Sources */, 1B9AE9E8D6FAFC61010FC70E /* ipa.cpp in Sources */, 61D9083D0BA872EF4B8AD04B /* metallib.cpp in Sources */, D8C18111A12FF681A74FD038 /* processor.cpp in Sources */, C635E633149B9AC8264C99C0 /* rewrite.cpp in Sources */, 6B5CB5E07FAB31815217B7BD /* ELBridge.mm in Sources */, EE9F12A70021C65D1ACD866D /* Image.cpp in Sources */, CB883FBC9D6EB445F3169D31 /* Target.mm in Sources */, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		2381D4B84C93B58712E1DC25 /* Frameworks phase */ = {
@@ -396,7 +421,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = "Automatic";
-				CURRENT_PROJECT_VERSION = "1";
+				CURRENT_PROJECT_VERSION = "2";
 				GENERATE_INFOPLIST_FILE = "YES";
 				INFOPLIST_KEY_CFBundleDisplayName = "Encore IPA";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
@@ -405,7 +430,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = "0.1.0";
+				MARKETING_VERSION = "0.1.1";
 				OTHER_LDFLAGS = "$(inherited) -lz -lcompression";
 				PRODUCT_BUNDLE_IDENTIFIER = "local.encorelite.ipa";
 				PRODUCT_NAME = "EncoreIPA";
@@ -420,7 +445,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = "Automatic";
-				CURRENT_PROJECT_VERSION = "1";
+				CURRENT_PROJECT_VERSION = "2";
 				GENERATE_INFOPLIST_FILE = "YES";
 				INFOPLIST_KEY_CFBundleDisplayName = "Encore IPA";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
@@ -429,7 +454,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = "0.1.0";
+				MARKETING_VERSION = "0.1.1";
 				OTHER_LDFLAGS = "$(inherited) -lz -lcompression";
 				PRODUCT_BUNDLE_IDENTIFIER = "local.encorelite.ipa";
 				PRODUCT_NAME = "EncoreIPA";

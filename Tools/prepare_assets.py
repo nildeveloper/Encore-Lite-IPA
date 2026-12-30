@@ -37,18 +37,22 @@ def components(deb):
     if sha256(deb.read_bytes()).hexdigest() != DEB_SHA256:
         raise ValueError(f'Expected the official {RELEASE} iphoneos-arm64 package')
     data = subprocess.check_output(['ar', '-p', str(deb), 'data.tar.xz'])
+    # Only export-capable hosts. Read the larger multi-OS archive once in file order.
+    wanted = {'./var/jb/Library/MobileSubstrate/DynamicLibraries/EncoreUIKit16.dylib':
+              '16/libraries/EncoreUIKit16.dylib'}
+    for key in KEYS:
+        suffix = '' if key == '16' else key + '/'
+        for item in COMMON + (LEGACY if key == '16' else ()):
+            wanted[f'./var/jb/usr/lib/encore-lite/{suffix}{item}'] = f'{key}/libraries/{item}'
+        for item in ('catalog.tsv', 'forced.txt', 'split-overlays.txt'):
+            wanted[f'./var/jb/usr/share/encore-lite/{suffix}{item}'] = f'{key}/config/{item}'
     result = {}
-    with tarfile.open(fileobj=io.BytesIO(data), mode='r:xz') as archive:
-        for key in KEYS:
-            suffix = '' if key == '16' else key + '/'
-            for item in COMMON + (LEGACY if key == '16' else ()):
-                result[f'{key}/libraries/{item}'] = archive.extractfile(
-                    f'./var/jb/usr/lib/encore-lite/{suffix}{item}').read()
-            for item in ('catalog.tsv', 'forced.txt', 'split-overlays.txt'):
-                result[f'{key}/config/{item}'] = archive.extractfile(
-                    f'./var/jb/usr/share/encore-lite/{suffix}{item}').read()
-        result['16/libraries/EncoreUIKit16.dylib'] = archive.extractfile(
-            './var/jb/Library/MobileSubstrate/DynamicLibraries/EncoreUIKit16.dylib').read()
+    with tarfile.open(fileobj=io.BytesIO(data), mode='r|xz') as archive:
+        for member in archive:
+            if member.name in wanted and member.isfile():
+                result[wanted.pop(member.name)] = archive.extractfile(member).read()
+    if wanted:
+        raise ValueError(f'Missing Encore-Lite components: {sorted(wanted.values())}')
     return result
 
 
