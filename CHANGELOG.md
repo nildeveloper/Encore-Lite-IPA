@@ -7,6 +7,7 @@
 ### 启动和界面
 
 - 部分应用编译时省略了 Swift 字段名。导出时会给这些字段补上空名称，减少旧版 Swift 读取 `ObservableObject` 时的闪退。报告中的 `swift_fields_named` 按文件记录修复数量。
+- iOS 16 兼容库现在可以保留 Swift 泛型元数据和协议见证表函数的原名。检查报告会统计这两种调用的转接。
 - 改进 SwiftUI `tag(_:)`、`task(name:)` 的版本判断，并更新 iOS 16 的列表分组间距兼容实现。
 - 部分接口在新旧系统上分属不同框架。现在会为 UIKit 引用查找 SwiftUI 中的对应实现，也会在应用已加载的 CoreFoundation 中查找 `NSPort` 等符号。
 

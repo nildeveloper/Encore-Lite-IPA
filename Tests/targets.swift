@@ -185,6 +185,13 @@ struct TargetTests {
                 precondition(names.isSuperset(of: ["EncoreUIKit16.dylib", "libswiftObservation.dylib",
                     "libswiftSynchronization.dylib", "ContactProvider", "ImagePlayground"]))
                 precondition(routes == 2)
+                for symbol in ["_swift_getGenericMetadata", "_swift_getWitnessTable"] {
+                    precondition(changes.contains {
+                        $0["source_provider"] as? String == swift && $0["source_symbol"] as? String == symbol &&
+                        $0["symbol"] as? String == symbol && $0["weak"] as? Bool == false &&
+                        ($0["provider"] as? String)?.hasSuffix("/e/EncoreApps16.dylib") == true
+                    })
+                }
             } else {
                 precondition(!names.contains("EncoreUIKit16.dylib") && !names.contains("libswiftObservation.dylib"))
                 precondition(routes == 0 && lookups["version2_routed"] as? Int == 1)

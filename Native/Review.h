@@ -123,8 +123,15 @@ struct Review {
         for (size_t i = 0; i < before.entries.size(); ++i) {
             const auto &original = before.entries[i], &now = after.entries[i];
             if (system.packs) {
-                if (original.name != now.name && (now.name == "_$encoreGenericMetadata" ||
-                                                   now.name == "_$encoreWitnessTable")) packCalls++;
+                // The new runtime exports the original names too. Count both routes to the embedded library.
+                if (original.library == "/usr/lib/swift/libswiftCore.dylib" &&
+                    filename(now.library) == filename(compat) && now.library.find("/e/") != std::string::npos) {
+                    const bool generic = original.name == "_swift_getGenericMetadata" &&
+                        (now.name == original.name || now.name == "_$encoreGenericMetadata");
+                    const bool witness = original.name == "_swift_getWitnessTable" &&
+                        (now.name == original.name || now.name == "_$encoreWitnessTable");
+                    if (generic || witness) packCalls++;
+                }
             } else if (encore_is_swift_lookup(original)) {
                 if (!plainArm64) {
                     if (original.name.back() == '2') skippedABI++;

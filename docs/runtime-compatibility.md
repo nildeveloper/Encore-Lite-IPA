@@ -4,7 +4,7 @@
 
 ## iOS 16
 
-按 [上游系统定义](../Native/Official/ios16/system.h) 启用 Swift 参数包处理。原生核心的 `encore_redirect_runtime` 会处理符合条件的泛型元数据和协议见证表调用。导入表与内嵌库的处理顺序沿用上游 `makeStandalone`。报告中的 `swift_pack_redirects` 记录应用二进制里发生的转接。
+按 [上游系统定义](../Native/Official/ios16/system.h) 启用 Swift 参数包处理。0.6.8 的 iOS 16 组件直接导出 `swift_getGenericMetadata` 和 `swift_getWitnessTable`，应用可以保留原名并切换到内嵌兼容库。原生核心的 `encore_redirect_runtime` 仍处理其余符合条件的调用。报告中的 `swift_pack_redirects` 会统计从系统 Swift 核心库转接到内嵌兼容库的同名调用和改名调用。
 
 ## iOS 17.0 ～ 17.3
 
