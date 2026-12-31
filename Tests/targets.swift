@@ -58,6 +58,54 @@ struct TargetTests {
         return data
     }
 
+    static func importTests() throws {
+        let folder = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: folder) }
+        let source = folder.appendingPathComponent("示例 App.IPA")
+        let original = Data("first selection".utf8)
+        try original.write(to: source)
+
+        // A shared URL must never be moved, even if the sender is inside the temporary directory.
+        let first = try ImportedIPA(source: source, pickerCopy: false)
+        defer { first.discard() }
+        precondition(first.bytes == Int64(original.count) && first.url.lastPathComponent == source.lastPathComponent)
+        precondition(first.url != source && fm.fileExists(atPath: source.path))
+        try fm.removeItem(at: source)
+        let privateCopy = try Data(contentsOf: first.url)
+        precondition(privateCopy == original)
+
+        let previous = try fm.contentsOfDirectory(atPath: IPAJob.scratch.path).sorted()
+        let empty = folder.appendingPathComponent("empty.ipa")
+        try Data().write(to: empty)
+        let directory = folder.appendingPathComponent("folder.ipa", isDirectory: true)
+        try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+        let link = folder.appendingPathComponent("alias.ipa")
+        try fm.createSymbolicLink(at: link, withDestinationURL: first.url)
+        let wrongType = folder.appendingPathComponent("wrong.zip")
+        try original.write(to: wrongType)
+        for invalid in [URL(string: "https://example.invalid/app.ipa")!, source, empty, directory, wrongType, link] {
+            precondition((try? ImportedIPA(source: invalid, pickerCopy: false)) == nil)
+        }
+        let remaining = try fm.contentsOfDirectory(atPath: IPAJob.scratch.path).sorted()
+        precondition(remaining == previous && fm.fileExists(atPath: first.url.path))
+
+        // UIKit supplies a disposable copy. Replacing a same-named IPA must not overwrite the old selection.
+        let replacement = Data("replacement".utf8)
+        try replacement.write(to: source)
+        let next = try ImportedIPA(source: source, pickerCopy: true)
+        defer { next.discard() }
+        precondition(!fm.fileExists(atPath: source.path) && next.url != first.url)
+        let unchanged = try Data(contentsOf: first.url)
+        precondition(unchanged == original)
+        first.discard()
+        let selected = try Data(contentsOf: next.url)
+        precondition(selected == replacement && !fm.fileExists(atPath: first.url.path))
+        next.discard()
+        precondition(!fm.fileExists(atPath: next.url.deletingLastPathComponent().path))
+        print("IPA picker copies, shared URLs, replacement, rejected inputs and cleanup OK")
+    }
+
     static func bundleTests(_ root: URL, target: ExportTarget) throws {
         let app = root.appendingPathComponent("Metadata.app")
         func bundle(_ rel: String, _ properties: [String: Any]) throws {
@@ -108,6 +156,7 @@ struct TargetTests {
 
     static func main() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        try importTests()
         let manifest = try ComponentManifest.load()
         let invalid = root.appendingPathComponent("bad-components")
         let testTarget = try ExportTarget(version: "17.3.1", device: "fixture", build: "fixture")

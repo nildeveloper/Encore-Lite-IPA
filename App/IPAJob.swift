@@ -64,6 +64,36 @@ struct ComponentManifest: Decodable {
     }
 }
 
+// The export reads only our staged file. The external URL may expire immediately after import.
+struct ImportedIPA {
+    let url: URL
+    let bytes: Int64
+
+    init(source: URL, pickerCopy: Bool) throws {
+        guard source.isFileURL, source.pathExtension.lowercased() == "ipa",
+              ArchiveIO.safeName(source.lastPathComponent) else { throw JobError("请选择 .ipa 文件。") }
+        let fm = ArchiveIO.fm
+        let folder = IPAJob.scratch.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = folder.appendingPathComponent(source.lastPathComponent, isDirectory: false)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        do {
+            try ArchiveIO.stageInput(source, pickerCopy: pickerCopy, to: file)
+            let metadata = try file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
+            guard metadata.isRegularFile == true, metadata.isSymbolicLink != true,
+                  let size = metadata.fileSize, size > 0 else { throw JobError("文件为空或无法读取，请重新选择。") }
+            url = file
+            bytes = Int64(size)
+        } catch {
+            try? fm.removeItem(at: folder)
+            throw error
+        }
+    }
+
+    func discard() {
+        try? ArchiveIO.fm.removeItem(at: url.deletingLastPathComponent())
+    }
+}
+
 struct IPAResult {
     let ipa: URL
     let report: URL
@@ -125,7 +155,7 @@ enum IPAJob {
         return (executable, details)
     }
 
-    static func run(_ input: URL, progress: @escaping Progress) throws -> IPAResult {
+    static func run(_ input: ImportedIPA, progress: @escaping Progress) throws -> IPAResult {
         let manifest = try ComponentManifest.load()
         let id = UUID().uuidString
         let work = scratch.appendingPathComponent(id, isDirectory: true)
@@ -144,21 +174,20 @@ enum IPAJob {
         progress("加载 iOS \(selected.key) 兼容组件", 0.08)
         try manifest.unpack(selected, into: folder)
         let assets = folder.appendingPathComponent(selected.key)
-        let source = work.appendingPathComponent("input.ipa")
-        progress("复制输入文件", 0.10)
-        try ArchiveIO.copyInput(input, to: source)
+        let source = input.url
+        progress("校验输入文件", 0.10)
+        guard fm.isReadableFile(atPath: source.path) else { throw JobError("导入缓存已失效，请重新选择 IPA。") }
         let inputHash = try ArchiveIO.sha256(source)
         let root = work.appendingPathComponent("Unpacked")
         progress("解压并检查应用目录", 0.17)
         try ArchiveIO.unpack(source, into: root, prefix: "Payload/")
-        try fm.removeItem(at: source)
         let apps = try fm.contentsOfDirectory(at: root.appendingPathComponent("Payload"), includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "app" }
         guard apps.count == 1, let app = apps.first else { throw JobError("需要且仅允许一个 Payload/*.app") }
         let (executable, info) = try prepare(app, target: selected)
 
         try fm.createDirectory(at: export, withIntermediateDirectories: true)
-        let stem = String(input.deletingPathExtension().lastPathComponent.prefix(40)) + "-Encore-" + selected.version
+        let stem = String(source.deletingPathExtension().lastPathComponent.prefix(40)) + "-Encore-" + selected.version
         let ipa = export.appendingPathComponent(stem + ".ipa")
         let report = export.appendingPathComponent(stem + ".report.json")
         var details = ELBridge.process(app.path, executable: executable, assets: assets.path,
@@ -168,7 +197,7 @@ enum IPAJob {
         if let failure = details["error"] as? String { throw JobError(failure) }
         progress("核对输出文件及 CRC", 0.88)
         try ArchiveIO.verify(ipa, app: app)
-        details["input"] = input.lastPathComponent
+        details["input"] = source.lastPathComponent
         details["input_sha256"] = inputHash
         details["output_sha256"] = try ArchiveIO.sha256(ipa)
         details["target"] = selected.version

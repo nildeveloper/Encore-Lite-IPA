@@ -4,6 +4,7 @@ import io
 import json
 import lzma
 from pathlib import Path
+import plistlib
 import subprocess
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile, ZIP_STORED
@@ -12,6 +13,21 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'EncoreIPA.xcodeproj'
 UPSTREAM = json.loads((ROOT / 'Native/Upstream.json').read_text())
 MANIFEST = json.loads((ROOT / 'Resources/Components.json').read_text())
+
+
+def document_types():
+    xcode = plistlib.loads((ROOT / 'App/Info.plist').read_bytes())
+    release = plistlib.loads((ROOT / 'Tools/Theos/Resources/Info.plist').read_bytes())
+    for key in ('LSSupportsOpeningDocumentsInPlace', 'CFBundleDocumentTypes', 'UTImportedTypeDeclarations'):
+        assert xcode[key] == release[key], key
+    assert release['LSSupportsOpeningDocumentsInPlace'] is True
+    viewer, = release['CFBundleDocumentTypes']
+    definition, = release['UTImportedTypeDeclarations']
+    assert viewer['CFBundleTypeRole'] == 'Viewer' and viewer['LSHandlerRank'] == 'Alternate'
+    assert viewer['LSItemContentTypes'] == [definition['UTTypeIdentifier']] == ['com.apple.itunes.ipa']
+    assert 'public.data' in definition['UTTypeConformsTo']
+    assert definition['UTTypeTagSpecification']['public.filename-extension'] == ['ipa']
+    print('IPA document registration matches the Xcode and packaged app configurations')
 
 
 def project():
@@ -42,8 +58,9 @@ def project():
             assert path.is_relative_to(ROOT) and path.is_file()
     for value in objs[target['buildConfigurationList']]['buildConfigurations']:
         options = objs[value]['buildSettings']
-        assert options['MARKETING_VERSION'] == '0.1.2'
-        assert options['CURRENT_PROJECT_VERSION'] == '3'
+        assert options['MARKETING_VERSION'] == '0.1.3'
+        assert options['CURRENT_PROJECT_VERSION'] == '4'
+        assert options['INFOPLIST_FILE'] == 'App/Info.plist'
         assert options['SWIFT_OBJC_BRIDGING_HEADER'] == 'Native/ELBridge.h'
         assert {'-lz', '-lcompression'} <= set(options['OTHER_LDFLAGS'].split())
     for item in objs.values():
@@ -91,5 +108,6 @@ def assets():
 
 
 if __name__ == '__main__':
+    document_types()
     project()
     assets()

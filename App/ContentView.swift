@@ -2,6 +2,37 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
+private struct ImportPicker: UIViewControllerRepresentable {
+    @Binding var isPresented: Bool
+    let onPick: (URL?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let ipa = UTType(filenameExtension: "ipa", conformingTo: .data) ?? .data
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [ipa.isDynamic ? .data : ipa], asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let parent: ImportPicker
+        init(_ parent: ImportPicker) { self.parent = parent }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            parent.isPresented = false
+            parent.onPick(urls.first)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            parent.isPresented = false
+        }
+    }
+}
+
 private struct SaveFiles: UIViewControllerRepresentable {
     let files: [URL]
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
@@ -12,7 +43,7 @@ private struct SaveFiles: UIViewControllerRepresentable {
 
 struct ContentView: View {
     @StateObject private var model = ExportModel()
-    @State private var importing = false
+    @State private var showingPicker = false
     @State private var saving = false
     @State private var confirmClean = false
     @State private var cleanNotice: UUID?
@@ -45,26 +76,39 @@ struct ContentView: View {
                 }
                 Section {
                     Button {
-                        importing = true
+                        showingPicker = true
                     } label: {
                         HStack {
                             Image(systemName: "doc.badge.plus")
-                            Text(model.input?.lastPathComponent ?? "从文件选择 IPA").lineLimit(2)
+                            if let input = model.input {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(input.url.lastPathComponent).lineLimit(2)
+                                    Text("已导入 · \(ByteCountFormatter.string(fromByteCount: input.bytes, countStyle: .file))")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            } else {
+                                Text("从文件选择 IPA")
+                            }
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                         }
                     }
+                    if let problem = model.importError {
+                        Label(problem, systemImage: "exclamationmark.triangle")
+                            .font(.footnote).foregroundStyle(.orange)
+                    }
                 } header: {
                     Text("输入文件")
                 } footer: {
-                    Text("只处理你有权修改的未加密 IPA。全程本地处理，保留原文件，不安装或运行目标应用。")
+                    Text("也可在「文件」中长按 IPA，选择「分享」→「Encore IPA」。只处理你有权修改的未加密 IPA，保留原文件。")
                 }
 
                 if model.busy {
                     Section {
                         VStack(alignment: .leading, spacing: 12) {
                             Text(model.step).font(.subheadline)
-                            ProgressView(value: model.fraction)
+                            if model.importing { ProgressView() }
+                            else { ProgressView(value: model.fraction) }
                             Text("请保持应用在前台").font(.caption).foregroundStyle(.secondary)
                         }.padding(.vertical, 5)
                     }
@@ -96,13 +140,14 @@ struct ContentView: View {
                 .disabled(model.input == nil || model.busy || model.target == nil)
                 .padding().background(.bar)
             }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { selection in
-                do {
-                    let url = try selection.get()
-                    guard url.pathExtension.lowercased() == "ipa" else { throw JobError("请选择 .ipa 文件") }
-                    model.input = url
-                    model.result = nil
-                } catch { model.error = error.localizedDescription }
+            .sheet(isPresented: $showingPicker) {
+                ImportPicker(isPresented: $showingPicker) { url in
+                    model.importIPA(url, pickerCopy: true)
+                }
+            }
+            .onOpenURL { url in
+                showingPicker = false
+                model.importIPA(url, pickerCopy: false)
             }
             .sheet(isPresented: $saving) {
                 if let result = model.result { SaveFiles(files: [result.ipa, result.report]) }

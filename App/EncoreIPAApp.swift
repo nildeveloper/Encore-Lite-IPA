@@ -10,7 +10,9 @@ struct EncoreIPAApp: App {
 
 @MainActor
 final class ExportModel: ObservableObject {
-    @Published var input: URL?
+    @Published private(set) var input: ImportedIPA?
+    @Published private(set) var importing = false
+    @Published private(set) var importError: String?
     @Published var result: IPAResult?
     @Published var target: ExportTarget?
     @Published var systemTitle = "正在识别系统"
@@ -37,6 +39,40 @@ final class ExportModel: ObservableObject {
         } catch {
             target = nil
             deviceStatus = error.localizedDescription
+        }
+    }
+
+    func importIPA(_ url: URL?, pickerCopy: Bool) {
+        guard !busy else {
+            importError = "正在处理其他文件，完成后请重新导入。"
+            return
+        }
+        guard let url, url.isFileURL else {
+            importError = "没有收到文件，请从「文件」分享 IPA 到 Encore IPA。"
+            return
+        }
+        busy = true
+        importing = true
+        importError = nil
+        step = "正在导入 IPA"
+        // Capture access in the open-URL callback, before returning to the file provider.
+        let scoped = url.startAccessingSecurityScopedResource()
+        Task {
+            defer {
+                if scoped { url.stopAccessingSecurityScopedResource() }
+                importing = false
+                busy = false
+            }
+            do {
+                let selected = try await Task.detached(priority: .userInitiated) {
+                    try ImportedIPA(source: url, pickerCopy: pickerCopy)
+                }.value
+                input?.discard()
+                input = selected
+                result = nil
+            } catch {
+                importError = "导入失败，\(error.localizedDescription)"
+            }
         }
     }
 
@@ -75,6 +111,7 @@ final class ExportModel: ObservableObject {
             try IPAJob.clean()
             result = nil
             input = nil
+            importError = nil
             return true
         } catch {
             self.error = error.localizedDescription

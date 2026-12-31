@@ -4,16 +4,16 @@
 
 本项目参考并复用了 [Encore-Lite](https://github.com/px86-dev/Encore-Lite) 的核心代码，主要沿用 `makeStandalone` 的独立导出流程。原项目提供从已安装应用导出 IPA 的能力。这里将输入改为本地文件，让未越狱设备也能直接完成处理。项目由社区独立维护。
 
-[0.1.2 更新日志](CHANGELOG.md) · 同步 Encore-Lite 0.6.8，改进 Swift 反射、跨框架符号匹配、Metal 纹理读取和 A12 设备的指令适配。
+[0.1.3 更新日志](CHANGELOG.md) · 更新 IPA 文件选择器，支持从「文件」分享导入，兼容组件沿用 Encore-Lite 0.6.8。
 
 ## 使用方法
 
 1. 从 [GitHub Releases](https://github.com/nildeveloper/Encore-Lite-IPA/releases) 的 Assets 下载已发布的工具 IPA，或按下方说明自行构建。将工具自签安装到设备，或导入 LiveContainer。
 2. 打开 **Encore IPA**，工具自动读取本机系统符号并选择对应组件。首页显示「本机可用」后即可继续。
-3. 点 **从文件选择 IPA**，选取你有权修改的未加密原始 IPA。确认目标版本，点 **处理并导出**，保持应用在前台。
+3. 点 **从文件选择 IPA**，选取你有权修改的未加密原始 IPA。也可在「文件」中长按 IPA，选择 **分享 → Encore IPA**。看到文件名和「已导入」后，确认目标版本，点 **处理并导出**，保持应用在前台。
 4. 点 **将 IPA 和报告存入文件**。例如在 iOS 17.3.1 上处理 `Demo.ipa`，会得到 `Demo-Encore-17.3.1.ipa` 和同名的 `.report.json`。
 
-导出文件暂存于应用缓存，请及时另存。工具不会安装或运行目标应用。**导出后的 IPA 需要另行签名才能安装**，签名和运行环境也会影响实际启动结果。
+导入时工具会保留一份临时副本。取消或导入失败时，上一次成功导入的文件仍可继续使用。清理处理缓存会移除副本和未另存的结果。工具不会安装或运行目标应用。**导出后的 IPA 需要另行签名才能安装**，签名和运行环境也会影响实际启动结果。
 
 ## 支持范围
 
@@ -42,14 +42,14 @@
 
 ### 本地构建
 
-工具版本为 `0.1.2`，最低部署版本为 iOS 16.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.6.8_iphoneos-arm64.deb) 获取 Encore-Lite 0.6.8 的 `iphoneos-arm64` 软件包。
+工具版本为 `0.1.3`，最低部署版本为 iOS 16.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.6.8_iphoneos-arm64.deb) 获取 Encore-Lite 0.6.8 的 `iphoneos-arm64` 软件包。
 
 ```bash
 python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.6.8-official.deb
 make package
 ```
 
-产物位于 `packages/local.encorelite.ipa_0.1.2.ipa`。日常改动直接运行 `make package` 即可。更多信息见 [开发与验证](docs/development.md) 和 [Swift 运行时兼容说明](docs/runtime-compatibility.md)。
+产物位于 `packages/local.encorelite.ipa_0.1.3.ipa`。日常改动直接运行 `make package` 即可。更多信息见 [开发与验证](docs/development.md) 和 [Swift 运行时兼容说明](docs/runtime-compatibility.md)。
 
 ## 许可与致谢
 

@@ -11,7 +11,7 @@ python3 -B Tests/check_targets.py
 make package
 ```
 
-- **Theos** 默认从 `$THEOS` 或 `~/theos` 获取 `bin/ldid` 和 `sdks/iPhoneOS17.3.1.sdk`。产物使用临时签名。`make package` 会检查成品，也可单独执行 `python3 -B Tests/check_ipa.py packages/local.encorelite.ipa_0.1.2.ipa`。切换 SDK 或编译器后先运行 `make clean`。
+- **Theos** 默认从 `$THEOS` 或 `~/theos` 获取 `bin/ldid` 和 `sdks/iPhoneOS17.3.1.sdk`。产物使用临时签名。`make package` 会检查成品，也可单独执行 `python3 -B Tests/check_ipa.py packages/local.encorelite.ipa_0.1.3.ipa`。切换 SDK 或编译器后先运行 `make clean`。
 - **Swift 5.8** 的 Theos 构建在 `.build/theos/` 生成临时接口副本和 UIKitCore 链接声明，不改写 SDK。仓内保留 ZIPFoundation 0.9.19 的源码包及许可。更新时同步修改校验值和 Xcode 包版本。
 - **Xcode** 需要先生成组件，再打开 `EncoreIPA.xcodeproj`，使用共享 Scheme `EncoreIPA`，选择自己的开发团队和可用 Bundle ID。首次解析 Swift 包需要网络或已有缓存。
 - **本地文件** 包括 `Resources/Components.xz`、`Resources/Components.json`、`packages/` 和诊断报告，均不纳入 Git。
@@ -22,21 +22,29 @@ make package
 
 每次导出时，App 先校验组件包 SHA-256，再用系统 Compression 流式解压到任务目录，核对解压长度。临时 ZIP 约占 45.2 MiB，ZIPFoundation 仅提取本机对应的目录并校验 CRC。提取结束或失败都会清理临时 ZIP。更新组件后请重新生成 `Components.xz` 和 `Components.json`，切换旧版构建目录时先执行 `make clean`。
 
+## IPA 导入验证
+
+应用内的 UIKit 选择器请求单个 IPA 副本。仅当系统交付的是应用临时目录内的选择器副本时，工具才直接移入任务目录。从「文件」打开的 URL 在回调时申请访问，通过 `NSFileCoordinator` 读取并复制，完成后释放访问权限。导出从已导入副本读取，替换成功或清理缓存时移除旧副本。
+
+`App/Info.plist` 供 Xcode 合并文稿类型配置，Theos 和发布工作流使用 `Tools/Theos/Resources/Info.plist`。`Tests/check_project.py` 核对两者的 IPA 类型和打开方式。`Tests/check_targets.py` 验证临时副本、共享文件、同名替换、错误输入和清理。
+
+在真机上用相同安装方式分别试选工具自身的 IPA 和一个较大的未加密 IPA。核对选择器能否退出、文件名和大小是否正确、取消重选是否保留原选择。再从「文件」分享打开，分别验证应用未启动和已打开两种状态，最后确认导出结果和原文件。
+
 ## GitHub Release
 
 [工作流](../.github/workflows/release.yml) 提供两个入口。
 
 1. **手动验证**。从 Actions 手动运行 `Build Encore IPA`，选择分支或标签及运行器。默认使用 `macos-26`，也可切到 `macos-15-intel` 或 `macos-15`，无需修改工作流。等待项目、六组模拟用例和 IPA 校验通过。`encore-ipa` 构建产物保留 14 天，手动运行不会发布 Release。
-2. **正式发布**。在 GitHub 的 Releases 页面选择目标提交及匹配的标签，例如 `v0.1.2`。发布后，`release.published` 使用 `macos-15-intel` 构建。测试版可用 `v0.1.2-beta.1`，无需更改 App 版本。构建成功后，单独的上传任务核对摘要，添加 `Encore-Lite-IPA-0.1.2.ipa` 及 `.ipa.sha256`。公开的预发布版本也会触发，草稿不会触发。
+2. **正式发布**。在 GitHub 的 Releases 页面选择目标提交及匹配的标签，例如 `v0.1.3`。发布后，`release.published` 使用 `macos-15-intel` 构建。测试版可用 `v0.1.3-beta.1`，无需更改 App 版本。构建成功后，单独的上传任务核对摘要，添加 `Encore-Lite-IPA-0.1.3.ipa` 及 `.ipa.sha256`。公开的预发布版本也会触发，草稿不会触发。
 
 构建任务仅有仓库读取权限，使用所选运行器自带的 iPhoneOS SDK、仓内 ZIPFoundation 源码与官方 deb。模拟测试使用运行器的原生架构，发布脚本统一生成 iPhone 的 `arm64` 可执行文件并校验成品架构。资源脚本核对软件包摘要后再解包。只有发布附件任务需要 `contents: write`，使用 GitHub 自动提供的令牌，无需个人令牌或 Apple 证书。工作流不会覆盖同名附件。启用不可变发布时，可先手动构建并在发布草稿中附上成品。
 
 在安装完整 Xcode 的 Mac 上，也可在生成组件后直接执行以下命令复现发布打包。只有本机需要覆盖 SDK 路径时才加 `--sdk /path/to/iPhoneOS.sdk`。
 
 ```bash
-python3 -B Tools/build_release.py --tag v0.1.2
+python3 -B Tools/build_release.py --tag v0.1.3
 cd dist
-shasum -a 256 -c Encore-Lite-IPA-0.1.2.ipa.sha256
+shasum -a 256 -c Encore-Lite-IPA-0.1.3.ipa.sha256
 ```
 
 [发布脚本](../Tools/build_release.py) 与 Theos 共用 Swift 构建、图标、Info.plist 和成品校验。发布的工具 IPA 带临时签名，需自行签名安装或在兼容宿主中使用。若版本变化，同步修改 `control`、Info.plist、Xcode 工程和版本检查。

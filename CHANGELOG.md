@@ -1,5 +1,13 @@
 # 更新日志
 
+## 0.1.3
+
+针对 [#1](https://github.com/nildeveloper/Encore-Lite-IPA/issues/1) 反馈的 IPA 选择无响应问题，调整了导入流程。兼容组件沿用 Encore-Lite 0.6.8，支持范围仍为 iOS 16.x 和 17.0.x ～ 17.3.x。
+
+- 「从文件选择 IPA」改用 UIKit 单文件选择器，以副本方式导入。也可以在「文件」中长按 IPA，选择「分享」→「Encore IPA」。
+- 导入后显示文件名和大小，点「处理并导出」才会开始处理。导出读取本地副本，原文件保持不变。
+- 取消选择或导入失败时保留上一次成功导入的文件。读取失败会显示原因，清理缓存可移除临时副本。
+
 ## 0.1.2
 
 独立导出核心和五套兼容组件从 Encore-Lite 0.6.5 更新到 [0.6.8](https://github.com/px86-dev/Encore-Lite/tree/dc1c54f9f6679ec875e6fdf70c6243b41ad0c339)。仍支持 **iOS 16.x 和 17.0.x ～ 17.3.x**。上游的 iOS 15 版本[尚不支持独立导出](https://github.com/px86-dev/Encore-Lite/blob/dc1c54f9f6679ec875e6fdf70c6243b41ad0c339/docs/IOS15.md#L15)。
