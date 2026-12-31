@@ -28,6 +28,10 @@ Processor processor() {
     p.atomics = knows("hw.optional.armv8_1_atomics") || knows("hw.optional.arm.FEAT_LSE");
     p.rcpc = knows("hw.optional.arm.FEAT_LRCPC");
     p.rcpc2 = knows("hw.optional.arm.FEAT_LRCPC2");
+    int kind = 0;
+    size_t size = sizeof kind;
+    // On arm64e devices (A12 and newer), use spare space in __TEXT.
+    p.ownSegment = sysctlbyname("hw.cpusubtype", &kind, &size, nullptr, 0) || kind != 2;
 #endif
     return p;
 }

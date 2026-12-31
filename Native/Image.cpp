@@ -98,7 +98,8 @@ ImportTable Image::imports() const {
     return table;
 }
 
-void Image::save(const std::string &path) const {
+void Image::save(const std::string &path) {
+    encore_keep_link_data(data);
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out.write((const char *)data.data(), (std::streamsize)data.size());
     out.close();

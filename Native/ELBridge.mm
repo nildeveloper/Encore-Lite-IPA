@@ -75,6 +75,8 @@ void embed(NSString *app, const std::string &assets, std::set<std::string> &used
 }
 
 @implementation ELBridge
++ (BOOL)isRootHideMetadata:(NSString *)name { return bundle::isRootHides(name); }
+
 + (NSDictionary<NSString *, id> *)prepareBundles:(NSString *)app version:(uint32_t)version {
     try {
         target::System system(version);
@@ -188,9 +190,11 @@ void embed(NSString *app, const std::string &assets, std::set<std::string> &used
                 image.data = encore_rewrite_macho(std::move(image.data), settings, ref.findings, source, widget, stats);
                 review.recordSymbols(rel, stats);
             }
-            review.recordInstructions(rel, encore_fit_processor(image.data, cpu));
+            if (size_t count = encore_name_fields(image.data)) review.swiftFieldsNamed[rel] = @(count);
             image.data = ipa::embedPaths(std::move(image.data), rel.UTF8String, used, system);
             if (system.packs && rewrite) image.data = encore_redirect_runtime(std::move(image.data), false);
+            // Finalize load commands before using spare __TEXT space on arm64e devices.
+            review.recordInstructions(rel, encore_fit_processor(image.data, cpu));
             image.inspect();
             auto after = image.imports();
             review.compare(rel, before, after, encore_plain_arm64(image.data));

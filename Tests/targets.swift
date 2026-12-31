@@ -24,12 +24,19 @@ struct TargetTests {
                          "/System/Library/Frameworks/ContactProvider.framework/ContactProvider", span, swiftUI]
         if ios16 { libraries.append("/System/Library/Frameworks/WorkoutKit.framework/WorkoutKit") }
         put(0, 0xfeedfacf); put(4, 0x0100000c); put(12, 2)
-        put(16, UInt32(libraries.count + 2))
+        put(16, UInt32(libraries.count + 3))
         var at = 32
         for name in libraries {
             put(at, name == swiftUI ? 0x80000018 : 12); put(at + 4, 112); put(at + 8, 24); string(at + 24, name)
             at += 112
         }
+        // One Swift field with its reflection name omitted.
+        put(at, 0x19); put(at + 4, 152); string(at + 8, "__TEXT")
+        put(at + 32, 2048); put(at + 48, 2048); put(at + 64, 1)
+        string(at + 72, "__swift5_fieldmd"); string(at + 88, "__TEXT")
+        put(at + 104, 1536); put(at + 112, 28); put(at + 120, 1536)
+        put(1544, 12 << 16); put(1548, 1)
+        at += 152
         put(at, 0x32); put(at + 4, 24); put(at + 8, 2); put(at + 12, 0x110200)
         at += 24
         put(at, 0x80000034); put(at + 4, 16); put(at + 8, 2048); put(at + 12, 1024)
@@ -69,7 +76,8 @@ struct TargetTests {
         try bundle("PlugIns/Invalid.appex", [:])
         try bundle("Extensions/Removed.appex",
                    ["EXAppExtensionAttributes":["EXExtensionPointIdentifier":"com.apple.financekit.background-delivery"]])
-        for path in ["SC_Info", "PlugIns/Widget.appex/SC_Info", "Frameworks/Example.framework/_CodeSignature", "Watch"] {
+        let residue = [".jbroot", ".original", ".tweaked", ".prelib", "Frameworks/Example.framework/.rebuild"]
+        for path in residue + ["SC_Info", "PlugIns/Widget.appex/SC_Info", "Frameworks/Example.framework/_CodeSignature", "Watch", ".original-data"] {
             try fm.createDirectory(at: app.appendingPathComponent(path), withIntermediateDirectories: true)
         }
         let (_, report) = try IPAJob.prepare(app, target: target)
@@ -84,6 +92,9 @@ struct TargetTests {
         let xml = try Data(contentsOf: app.appendingPathComponent("Info.plist"))
         precondition(main["UISupportedDevices"] == nil && xml.starts(with: "<?xml".utf8))
         let paths = try fm.subpathsOfDirectory(atPath: app.path)
+        let stale = report["stale_metadata_removed"] as! [String]
+        precondition(residue.allSatisfy { stale.contains($0) && !paths.contains($0) })
+        precondition(paths.contains(".original-data"))
         for name in ["SC_Info", "_CodeSignature", "Watch", "Invalid.appex", "Removed.appex"] {
             precondition(!paths.contains { $0.hasSuffix(name) })
         }
@@ -149,6 +160,9 @@ struct TargetTests {
             precondition((details["embedded_loads_checked"] as! Int) > 0)
             let missing = details["missing_symbols"] as! [String:[String]]
             precondition(missing["Test"] == ["_fixtureMissing"])
+            let named = details["swift_fields_named"] as! [String:Int]
+            let rewritten = try Data(contentsOf: app.appendingPathComponent("Test"))
+            precondition(named["Test"] == 1 && rewritten[1560..<1564].elementsEqual([0xf7, 0xff, 0xff, 0xff]))
             let changes = details["import_changes"] as! [[String:Any]]
             for (symbol, weak) in [("_$ss4SpanVMn", false), ("_$s7SwiftUI3TabVMn", true)] {
                 precondition(changes.contains {

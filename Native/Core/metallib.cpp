@@ -356,6 +356,7 @@ struct TypeDef { u64 code; Ops ops; };
 struct Context {
     const Item *mod;
     std::set<i64> lowered;                  // intrinsics whose every call was lowered away
+    std::vector<Ops> addedTypes; std::map<i64, i64> retyped;     // lowerReads: function types, and the declarations that get them
     std::map<i64, std::string> names;
     std::vector<TypeDef> types;
     ModuleValues values;
@@ -746,6 +747,77 @@ int lowerFunnelShifts(Function &F) {                    // llvm.fshl/fshr -> shi
     return n;
 }
 
+// AIR 2.8 (iOS 26) reads a texture with two arguments more: a sampler from air.get_read_sampler, which iOS 16 does not know ("unlowered
+// function call", Leica LUX), and an offset, which is always zero. Both are left out, which gives AIR 2.5's function of the same name.
+int lowerReads(Function &F) {
+    Context &ctx = F.ctx;
+    // Kinds of textures: numbers between the place and the offset.
+    static const std::map<std::string, size_t> kinds = {{"1d", 0}, {"2d", 0}, {"3d", 0}, {"1d_array", 1}, {"2d_array", 1}};
+    auto at0 = [](const Inst *x) { return (size_t)2 + (x->items.at(1).raw >> 17 & 1); };
+    auto callee = [&](const Inst *x) -> std::pair<i64, std::string> {
+        const Target &t = x->items.at(at0(x) + 1).target;
+        if (t.kind != Target::ModuleValue && t.kind != Target::Forward) return {-1, ""};
+        auto found = ctx.names.find(t.id);
+        return {t.id, found == ctx.names.end() ? "" : found->second};
+    };
+    std::vector<Inst *> calls, samplers;
+    for (auto &e : F.items) if (e.kind == Function::Entry::Instruction && e.inst->code == 34) {
+        calls.push_back(e.inst);
+        if (callee(e.inst).second == "air.get_read_sampler") samplers.push_back(e.inst);
+    }
+    if (samplers.empty()) return 0;
+    i64 number = -1;
+    for (Inst *x : calls) {
+        auto [id, name] = callee(x);
+        std::string kind;
+        for (const char *prefix : {"air.read_texture_", "air.read_depth_"})
+            if (name.rfind(prefix, 0) == 0) kind = name.substr(strlen(prefix), name.find('.', strlen(prefix)) - strlen(prefix));
+        auto known = kinds.find(kind);
+        if (known == kinds.end()) continue;
+        const size_t idx = at0(x), at = 3 + known->second, count = x->items.size() - idx - 2;        // texture, sampler, place, (which of the array), offset, level, access
+        const Ops ops = ctx.ops((i64)x->items.at(idx).raw);
+        if (ops.size() != 2 + at + 3 || count != at + 3) fail("a texture is read with other arguments");
+        const Operand &sampler = x->items[idx + 3], &offset = x->items[idx + 2 + at];
+        bool null = false;
+        if (offset.target.kind == Target::Constant) null = offset.target.constant->rec->code == 2;
+        else if (offset.target.kind == Target::ModuleValue || offset.target.kind == Target::Forward) {
+            auto c = ctx.values.consts.find(offset.target.id); null = c != ctx.values.consts.end() && c->second.kind == Null;
+        }
+        if (sampler.target.kind != Target::Instruction || std::find(samplers.begin(), samplers.end(), sampler.target.inst) == samplers.end() ||
+            ops[2 + at] != ops[4] || !null) fail("a texture is read in another way");
+        Ops want = ops;
+        want.erase(want.begin() + (long)(2 + at)); want.erase(want.begin() + 3);
+        i64 type = ctx.findType(21, want);
+        if (type < 0) { type = (i64)ctx.types.size(); ctx.types.push_back({21, want}); ctx.addedTypes.push_back(want); }
+        x->items[idx] = Operand::number((u64)type);
+        x->items.erase(x->items.begin() + (long)(idx + 2 + at)); x->items.erase(x->items.begin() + (long)(idx + 3));
+        ctx.retyped[id] = type;
+        number = (i64)ops[2 + at + 1];
+    }
+    if (number < 0) number = ctx.findType(7, {32});
+    if (number < 0) fail("no i32 type");
+    // What belongs to an instruction names it by its number: something without effect takes the place of the call.
+    for (Inst *x : samplers) {
+        ctx.lowered.insert(callee(x).first);
+        Target zero = intConst(F, number, 0);
+        x->code = 2; x->abbrev = 3; x->type = number;
+        x->items = {Operand::ref(zero, true), Operand::ref(zero, false), Operand::number(0)};
+    }
+    return (int)samplers.size();
+}
+
+// The declarations and types that lowerReads asked for.
+void retypeReads(Item *mod, Context &ctx, Arena &arena) {
+    Item *table = first(find(mod, TYPE));
+    for (auto &ops : ctx.addedTypes) table->items.push_back(arena.record(3, 21, ops));
+    for (Item *r : table->items) if (r->isRecord() && r->code == 1) r->ops.at(0) += ctx.addedTypes.size();
+    i64 id = 0;
+    for (Item *r : mod->items) if (isGlobalValue(r)) {
+        auto found = ctx.retyped.find(id++);
+        if (found != ctx.retyped.end()) r->ops.at(2) = (u64)found->second;
+    }
+}
+
 void stripAttributes(Item *mod) {
     static const std::set<u64> okEnum = {2, 4, 9, 11, 18, 20, 21, 22, 24, 34, 39, 43, 45, 48, 52, 53}, okInt = {1, 41};
     static const std::set<std::string> okText = {
@@ -998,8 +1070,8 @@ void rewriteModule(Module &m, Item *mod, Arena &arena, const Compiler &target) {
     for (size_t i = 0; i < bodies.size(); i++) functions.push_back(decodeFunction(ctx, arena, bodies[i], i));
     Added added = setAirVersions(mod, ctx, arena, target);
     int total = 0;
-    for (auto &F : functions) total += lowerUnaryOps(*F) + stripPhiFlags(*F) + lowerFunnelShifts(*F);
-    if (!ctx.lowered.empty()) {         // an intrinsic the old LLVM does not know must not stay declared under its name
+    for (auto &F : functions) total += lowerUnaryOps(*F) + stripPhiFlags(*F) + lowerFunnelShifts(*F) + lowerReads(*F);
+    if (!ctx.lowered.empty()) {         // an intrinsic the old compiler does not know must not stay declared under its name
         Item *rec = nullptr;
         for (Item *b : m.top) if (b->id == STRTAB) { for (Item *r : b->items) if (r->isRecord() && r->hasBlob) { rec = r; break; } break; }
         check(rec != nullptr, "no string table");
@@ -1009,6 +1081,7 @@ void rewriteModule(Module &m, Item *mod, Arena &arena, const Compiler &target) {
             id++;
         }
     }
+    if (!ctx.retyped.empty()) retypeReads(mod, ctx, arena);
     if (total || added.consts || added.metadata) {
         for (size_t i = 0; i < bodies.size(); i++) {
             bodies[i]->items = encodeFunction(*functions[i], ctx.values.next + added.consts);

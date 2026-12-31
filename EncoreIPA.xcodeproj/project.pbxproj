@@ -421,7 +421,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = "Automatic";
-				CURRENT_PROJECT_VERSION = "2";
+				CURRENT_PROJECT_VERSION = "3";
 				GENERATE_INFOPLIST_FILE = "YES";
 				INFOPLIST_KEY_CFBundleDisplayName = "Encore IPA";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
@@ -430,7 +430,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = "0.1.1";
+				MARKETING_VERSION = "0.1.2";
 				OTHER_LDFLAGS = "$(inherited) -lz -lcompression";
 				PRODUCT_BUNDLE_IDENTIFIER = "local.encorelite.ipa";
 				PRODUCT_NAME = "EncoreIPA";
@@ -445,7 +445,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = "Automatic";
-				CURRENT_PROJECT_VERSION = "2";
+				CURRENT_PROJECT_VERSION = "3";
 				GENERATE_INFOPLIST_FILE = "YES";
 				INFOPLIST_KEY_CFBundleDisplayName = "Encore IPA";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
@@ -454,7 +454,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = "0.1.1";
+				MARKETING_VERSION = "0.1.2";
 				OTHER_LDFLAGS = "$(inherited) -lz -lcompression";
 				PRODUCT_BUNDLE_IDENTIFIER = "local.encorelite.ipa";
 				PRODUCT_NAME = "EncoreIPA";

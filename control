@@ -1,5 +1,5 @@
 Package: local.encorelite.ipa
 Name: Encore IPA
-Version: 0.1.1
+Version: 0.1.2
 Architecture: iphoneos-arm64
 Description: Local IPA compatibility exporter

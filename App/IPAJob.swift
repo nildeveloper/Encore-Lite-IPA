@@ -110,10 +110,11 @@ enum IPAJob {
         var details = ELBridge.prepareBundles(app.path, version: target.code)
         if let failure = details["error"] as? String { throw JobError(failure) }
         removed += details["removed"] as? [String] ?? []
-        // Remove obsolete Store metadata throughout the copy, including nested bundles.
+        // Remove obsolete signatures and metadata from the copy, including nested bundles.
         let stale = try fm.subpathsOfDirectory(atPath: app.path).filter {
             guard let name = $0.split(separator: "/").last else { return false }
             return name == "_CodeSignature" || name == "embedded.mobileprovision" || name == "SC_Info"
+                || (name.hasPrefix(".") && ELBridge.isRootHideMetadata(String(name)))
         }
         for path in stale.sorted(by: { $0.count > $1.count }) {
             try fm.removeItem(at: app.appendingPathComponent(path))

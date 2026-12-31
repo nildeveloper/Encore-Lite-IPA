@@ -1,5 +1,23 @@
 # 更新日志
 
+## 0.1.2
+
+独立导出核心和五套兼容组件从 Encore-Lite 0.6.5 更新到 [0.6.8](https://github.com/px86-dev/Encore-Lite/tree/dc1c54f9f6679ec875e6fdf70c6243b41ad0c339)。仍支持 **iOS 16.x 和 17.0.x ～ 17.3.x**。上游的 iOS 15 版本[尚不支持独立导出](https://github.com/px86-dev/Encore-Lite/blob/dc1c54f9f6679ec875e6fdf70c6243b41ad0c339/docs/IOS15.md#L15)。
+
+### 启动和界面
+
+- 部分应用编译时省略了 Swift 字段名。导出时会给这些字段补上空名称，减少旧版 Swift 读取 `ObservableObject` 时的闪退。报告中的 `swift_fields_named` 按文件记录修复数量。
+- 改进 SwiftUI `tag(_:)`、`task(name:)` 的版本判断，并更新 iOS 16 的列表分组间距兼容实现。
+- 部分接口在新旧系统上分属不同框架。现在会为 UIKit 引用查找 SwiftUI 中的对应实现，也会在应用已加载的 CoreFoundation 中查找 `NSPort` 等符号。
+
+### 导出和旧设备
+
+- 调整 A12 设备上的指令替换方式，优先利用程序已有的空闲空间。空间不足时保留原指令，并在报告的 `instructions` 中计入 `left`。
+- 将部分新版 Metal 着色器的纹理和深度读取转换为 Metal 3.0 支持的形式。
+- 修正部分旧格式动态库的延迟绑定和弱引用处理，避免空符号表导致重签时覆盖导出数据。导出时一并清理工作副本中的 RootHide 残留文件。
+
+请用有权修改的**未加密原始 IPA** 重新导出，再自行签名或导入兼容宿主。旧版导出文件不会自动更新，导出成功也不保证应用能启动或所有功能都可用。
+
 ## 0.1.1
 
 独立导出核心和五套兼容组件从 Encore-Lite 0.5.7 更新到 [0.6.5](https://github.com/px86-dev/Encore-Lite/tree/a2d14927b7fc2533a0df6acf0b16a5bcf4e7e9c0)。支持范围仍为 **iOS 16.x 和 17.0.x ～ 17.3.x**。

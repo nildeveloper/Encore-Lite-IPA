@@ -18,7 +18,7 @@ def sources(repo, revision):
     yield 'SystemVersion.h', content('shims/common/SystemVersion.h')
     source = content('tweak/patcher/main.mm').decode()
     sections = [
-        ('static NSArray<NSString *> *filesBelow(', 'static NSString *sha256('),
+        ('static bool isRootHides(', 'static NSString *sha256('),
         ('static NSArray<NSString *> *widgetExtensions(', 'struct Signing {'),
         ('static void lowerMinimum(', '// `copy`: a decrypted copy'),
     ]

@@ -88,6 +88,8 @@ bool encore_can_replace_stand_ins(const Bytes &d, const std::unordered_set<std::
 // the runtime; iOS 15's takes it from the program, at address 0 then (Claude). Gives each of them room, in memory after the last segment
 // that can be written; the file stays as long as it is. Returns how many.
 size_t encore_give_caches(Bytes &d);
+// Fields without a name get an empty one. Returns how many.
+size_t encore_name_fields(Bytes &d);
 // Throws std::runtime_error when there are no fixups. Entries of a program with classic fixups can only be read (format 0).
 ImportTable encore_parse_imports(const Bytes &data);
 // Symbols a library passes on from another one, each by itself, through its table of exports (format 4: only the library can be changed).
@@ -107,6 +109,9 @@ std::vector<std::string> encore_loads(const Bytes &commands);
 std::set<std::string> encore_required(const Bytes &original);
 // Whether this system, as it is, lacks something the image cannot start without. Also of an encrypted one.
 bool encore_lacks(const Bytes &original, ExportSource &exports);
+// ldid puts the signature where the names of symbols end. A protected library without symbols has tables behind that place, and lost its exports to the
+// signature (VRChat, issue 119): its empty table of names is put behind the last one then.
+void encore_keep_link_data(Bytes &d);
 // Whether the image has a strong import iOS 16 lacks, so it genuinely has to be rewritten. Reads only the import tables, which
 // are never in the encrypted range, so it answers for an image that is still encrypted. One without imports answers false.
 bool encore_needs_rewrite(const Bytes &original, const RewriteSettings &settings, const Findings &found, ExportSource &exports);

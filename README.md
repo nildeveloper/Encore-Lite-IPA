@@ -4,7 +4,7 @@
 
 本项目参考并复用了 [Encore-Lite](https://github.com/px86-dev/Encore-Lite) 的核心代码，主要沿用 `makeStandalone` 的独立导出流程。原项目提供从已安装应用导出 IPA 的能力。这里将输入改为本地文件，让未越狱设备也能直接完成处理。项目由社区独立维护。
 
-[0.1.1 更新日志](CHANGELOG.md) · 同步 Encore-Lite 0.6.5，改进 Swift 兼容性和旧设备指令适配。
+[0.1.2 更新日志](CHANGELOG.md) · 同步 Encore-Lite 0.6.8，改进 Swift 反射、跨框架符号匹配、Metal 纹理读取和 A12 设备的指令适配。
 
 ## 使用方法
 
@@ -42,14 +42,14 @@
 
 ### 本地构建
 
-工具版本为 `0.1.1`，最低部署版本为 iOS 16.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.6.5_iphoneos-arm64.deb) 获取 Encore-Lite 0.6.5 的 `iphoneos-arm64` 软件包。
+工具版本为 `0.1.2`，最低部署版本为 iOS 16.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.6.8_iphoneos-arm64.deb) 获取 Encore-Lite 0.6.8 的 `iphoneos-arm64` 软件包。
 
 ```bash
-python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.6.5-official.deb
+python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.6.8-official.deb
 make package
 ```
 
-产物位于 `packages/local.encorelite.ipa_0.1.1.ipa`。日常改动直接运行 `make package` 即可。更多信息见 [开发与验证](docs/development.md) 和 [Swift 运行时兼容说明](docs/runtime-compatibility.md)。
+产物位于 `packages/local.encorelite.ipa_0.1.2.ipa`。日常改动直接运行 `make package` 即可。更多信息见 [开发与验证](docs/development.md) 和 [Swift 运行时兼容说明](docs/runtime-compatibility.md)。
 
 ## 许可与致谢
 

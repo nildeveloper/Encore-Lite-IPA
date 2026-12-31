@@ -2,48 +2,48 @@
 
 ## 首次构建
 
-在项目根目录执行命令。需要 macOS Command Line Tools、Python 3.9 或更新版本，以及 Encore-Lite 0.6.5 的 `iphoneos-arm64` 官方 deb。工具只读取该文件，不会安装 deb。校验值和上游版本固定在 [Upstream.json](../Native/Upstream.json) 中。
+在项目根目录执行命令。需要 macOS Command Line Tools、Python 3.9 或更新版本，以及 Encore-Lite 0.6.8 的 `iphoneos-arm64` 官方 deb。工具只读取该文件，不会安装 deb。校验值和上游版本固定在 [Upstream.json](../Native/Upstream.json) 中。
 
 ```bash
-python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.6.5-official.deb
+python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.6.8-official.deb
 python3 -B Tests/check_project.py
 python3 -B Tests/check_targets.py
 make package
 ```
 
-- **Theos** 默认从 `$THEOS` 或 `~/theos` 获取 `bin/ldid` 和 `sdks/iPhoneOS17.3.1.sdk`。产物使用临时签名。`make package` 会检查成品，也可单独执行 `python3 -B Tests/check_ipa.py packages/local.encorelite.ipa_0.1.1.ipa`。切换 SDK 或编译器后先运行 `make clean`。
+- **Theos** 默认从 `$THEOS` 或 `~/theos` 获取 `bin/ldid` 和 `sdks/iPhoneOS17.3.1.sdk`。产物使用临时签名。`make package` 会检查成品，也可单独执行 `python3 -B Tests/check_ipa.py packages/local.encorelite.ipa_0.1.2.ipa`。切换 SDK 或编译器后先运行 `make clean`。
 - **Swift 5.8** 的 Theos 构建在 `.build/theos/` 生成临时接口副本和 UIKitCore 链接声明，不改写 SDK。仓内保留 ZIPFoundation 0.9.19 的源码包及许可。更新时同步修改校验值和 Xcode 包版本。
 - **Xcode** 需要先生成组件，再打开 `EncoreIPA.xcodeproj`，使用共享 Scheme `EncoreIPA`，选择自己的开发团队和可用 Bundle ID。首次解析 Swift 包需要网络或已有缓存。
 - **本地文件** 包括 `Resources/Components.xz`、`Resources/Components.json`、`packages/` 和诊断报告，均不纳入 Git。
 
 ## 组件压缩与加载
 
-[上游打包脚本](https://github.com/px86-dev/Encore-Lite/blob/a2d14927b7fc2533a0df6acf0b16a5bcf4e7e9c0/tweak/build.py#L214-L253) 将 deb 的数据打成 `data.tar.xz`。本项目按归档顺序一次读取支持独立导出的五套组件，共 40 个文件，按文件名将不同版本的同名文件排在一起，写入无压缩 ZIP，再整体压缩为 `Components.xz`。XZ 使用预设 6，解码字典为 8 MiB。IPA 本身仍是标准 ZIP。
+[上游打包脚本](https://github.com/px86-dev/Encore-Lite/blob/dc1c54f9f6679ec875e6fdf70c6243b41ad0c339/tweak/build.py#L214-L253) 将 deb 的数据打成 `data.tar.xz`。本项目按归档顺序一次读取支持独立导出的五套组件，共 40 个文件，按文件名将不同版本的同名文件排在一起，写入无压缩 ZIP，再整体压缩为 `Components.xz`。XZ 使用预设 6，解码字典为 8 MiB。IPA 本身仍是标准 ZIP。
 
-每次导出时，App 先校验组件包 SHA-256，再用系统 Compression 流式解压到任务目录，核对解压长度。临时 ZIP 约占 43.6 MiB，ZIPFoundation 仅提取本机对应的目录并校验 CRC。提取结束或失败都会清理临时 ZIP。更新组件后请重新生成 `Components.xz` 和 `Components.json`，切换旧版构建目录时先执行 `make clean`。
+每次导出时，App 先校验组件包 SHA-256，再用系统 Compression 流式解压到任务目录，核对解压长度。临时 ZIP 约占 45.2 MiB，ZIPFoundation 仅提取本机对应的目录并校验 CRC。提取结束或失败都会清理临时 ZIP。更新组件后请重新生成 `Components.xz` 和 `Components.json`，切换旧版构建目录时先执行 `make clean`。
 
 ## GitHub Release
 
 [工作流](../.github/workflows/release.yml) 提供两个入口。
 
 1. **手动验证**。从 Actions 手动运行 `Build Encore IPA`，选择分支或标签及运行器。默认使用 `macos-26`，也可切到 `macos-15-intel` 或 `macos-15`，无需修改工作流。等待项目、六组模拟用例和 IPA 校验通过。`encore-ipa` 构建产物保留 14 天，手动运行不会发布 Release。
-2. **正式发布**。在 GitHub 的 Releases 页面选择目标提交及匹配的标签，例如 `v0.1.1`。发布后，`release.published` 使用 `macos-15-intel` 构建。测试版可用 `v0.1.1-beta.1`，无需更改 App 版本。构建成功后，单独的上传任务核对摘要，添加 `Encore-Lite-IPA-0.1.1.ipa` 及 `.ipa.sha256`。公开的预发布版本也会触发，草稿不会触发。
+2. **正式发布**。在 GitHub 的 Releases 页面选择目标提交及匹配的标签，例如 `v0.1.2`。发布后，`release.published` 使用 `macos-15-intel` 构建。测试版可用 `v0.1.2-beta.1`，无需更改 App 版本。构建成功后，单独的上传任务核对摘要，添加 `Encore-Lite-IPA-0.1.2.ipa` 及 `.ipa.sha256`。公开的预发布版本也会触发，草稿不会触发。
 
 构建任务仅有仓库读取权限，使用所选运行器自带的 iPhoneOS SDK、仓内 ZIPFoundation 源码与官方 deb。模拟测试使用运行器的原生架构，发布脚本统一生成 iPhone 的 `arm64` 可执行文件并校验成品架构。资源脚本核对软件包摘要后再解包。只有发布附件任务需要 `contents: write`，使用 GitHub 自动提供的令牌，无需个人令牌或 Apple 证书。工作流不会覆盖同名附件。启用不可变发布时，可先手动构建并在发布草稿中附上成品。
 
 在安装完整 Xcode 的 Mac 上，也可在生成组件后直接执行以下命令复现发布打包。只有本机需要覆盖 SDK 路径时才加 `--sdk /path/to/iPhoneOS.sdk`。
 
 ```bash
-python3 -B Tools/build_release.py --tag v0.1.1
+python3 -B Tools/build_release.py --tag v0.1.2
 cd dist
-shasum -a 256 -c Encore-Lite-IPA-0.1.1.ipa.sha256
+shasum -a 256 -c Encore-Lite-IPA-0.1.2.ipa.sha256
 ```
 
 [发布脚本](../Tools/build_release.py) 与 Theos 共用 Swift 构建、图标、Info.plist 和成品校验。发布的工具 IPA 带临时签名，需自行签名安装或在兼容宿主中使用。若版本变化，同步修改 `control`、Info.plist、Xcode 工程和版本检查。
 
 ## 源码边界
 
-上游基线为 [Encore-Lite 0.6.5](https://github.com/px86-dev/Encore-Lite/tree/a2d14927b7fc2533a0df6acf0b16a5bcf4e7e9c0)。原始实现见 [exportApp 与 makeStandalone](https://github.com/px86-dev/Encore-Lite/blob/a2d14927b7fc2533a0df6acf0b16a5bcf4e7e9c0/tweak/patcher/main.mm#L1438-L1582)。
+上游基线为 [Encore-Lite 0.6.8](https://github.com/px86-dev/Encore-Lite/tree/dc1c54f9f6679ec875e6fdf70c6243b41ad0c339)。原始实现见 [exportApp 与 makeStandalone](https://github.com/px86-dev/Encore-Lite/blob/dc1c54f9f6679ec875e6fdf70c6243b41ad0c339/tweak/patcher/main.mm#L1677-L1820)。
 
 | 位置 | 职责 |
 | --- | --- |
@@ -73,7 +73,9 @@ shasum -a 256 -c Encore-Lite-IPA-0.1.1.ipa.sha256
 
 `instructions` 按文件记录当前设备不支持的部分 ARM64 指令。`replaced` 是已替换数，`left` 是受跳转范围、头部空间等限制未能替换的数量。未发现需要替换的指令时不列出该文件。macOS 用例单独模拟处理器能力，不使用构建机器的 CPU 特性推断目标设备。
 
-`missing_symbols` 按文件列出改写时找不到提供方、转成弱导入的符号，后续可能由占位实现接管。`stand_ins` 中的 `symbols` 列出占位符号，原 `extension_symbols` 保留扩展专用语义。两类名称按上游规则过滤、去重，每个文件每类最多记录 250 个。判断最终风险请结合 `remaining_import_risks`。
+在 A12 及更新的 arm64e 设备上，指令替换会使用 `__TEXT` 中加载命令后的空白区，预留 1 KiB。空间不足时不会追加独立代码段。`swift_fields_named` 按文件记录补上空名称的 Swift 字段数，已有名称保持不变。
+
+`missing_symbols` 按文件列出改写时找不到提供方的符号，后续可能由占位实现接管。`stand_ins` 中的 `symbols` 列出占位符号，原 `extension_symbols` 保留扩展专用语义。两类名称按上游规则过滤、去重，每个文件每类最多记录 250 个。原本只有弱引用的符号会带有 ` (optional)` 后缀。判断最终风险请结合 `remaining_import_risks`。
 
 `check_project.py` 核对工程引用、组件清单及上游片段。`check_targets.py` 在 Mac 上链接仅用于测试的内存模拟缓存，验证自检失败时停止导出，并用最小 Mach-O 测试 16.0、16.7.12、17.0.3、17.1.2、17.2、17.3.1 分支。最终验收还需在对应真机上测试本机读取、导出、重签或宿主导入、冷启动及关键功能。
 

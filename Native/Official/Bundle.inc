@@ -1,9 +1,13 @@
 // From Encore-Lite/tweak/patcher/main.mm. See Tools/sync_standalone.py.
 
+static bool isRootHides(NSString *rel) {
+    static NSSet *const names = [NSSet setWithObjects:@".jbroot", @".original", @".tweaked", @".prelib", @".rebuild", nil];
+    return [names containsObject:rel.lastPathComponent];
+}
 static NSArray<NSString *> *filesBelow(NSString *root) {
     NSMutableArray *out = [NSMutableArray array];
     NSDirectoryEnumerator *e = [NSFileManager.defaultManager enumeratorAtPath:root];
-    for (NSString *rel in e) if ([rel isEqual:@"Watch"] || [rel isEqual:@"WatchKitSupport2"]) [e skipDescendants];
+    for (NSString *rel in e) if ([rel isEqual:@"Watch"] || [rel isEqual:@"WatchKitSupport2"] || isRootHides(rel)) [e skipDescendants];
     else if ([e.fileAttributes.fileType isEqual:NSFileTypeRegular]) [out addObject:rel];
     return [out sortedArrayUsingSelector:@selector(compare:)];
 }

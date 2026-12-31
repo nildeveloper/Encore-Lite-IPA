@@ -12,12 +12,19 @@ const std::string bundled = "@rpath/libswiftCore.dylib";
 const std::string lookup = "_swift_getTypeByMangledNameInContext";
 const std::string state = lookup + "InMetadataState";
 const std::string location = "/System/Library/Frameworks/CoreLocation.framework/CoreLocation";
+const std::string swiftUI = "/System/Library/Frameworks/SwiftUI.framework/SwiftUI";
+const std::string coreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+const std::string sharedSymbol = "_$s7Example7missingyyF";
 
 struct System : ExportSource {
     bool listed(const std::string &) override { return true; }
     bool ships(const std::string &) override { return true; }
     bool has(const std::string &path, const std::string &name) override {
-        return path == core || (path == location && name == "_OBJC_CLASS_$_CLLocation");
+        static const std::set<std::string> runtime = {lookup, lookup + "2", state, state + "2",
+                                                     "_type", "__availability_version_check", sharedSymbol};
+        return (path == core && runtime.count(name)) || (path == location && name == "_OBJC_CLASS_$_CLLocation") ||
+               (path == swiftUI && name == "_$s5UIKitFixtureMp") ||
+               (path == coreFoundation && name == "_OBJC_CLASS_$_NSPort");
     }
     const std::vector<std::string> &overlays() override {
         static const std::vector<std::string> none;
@@ -96,21 +103,66 @@ void checkProviders() {
 
     // A re-export may have the same name as an unrelated direct system import.
     name(152, "@rpath/Some.framework/Some");
-    name(1280, "_missing");
-    name(1440, "_missing");
-    s.passedOn["Some"]["_missing"] = location;
+    name(1280, sharedSymbol);
+    name(1440, sharedSymbol);
+    s.passedOn["Some"][sharedSymbol] = location;
     RewriteReport report;
     report.collectStandIns = true;
     result = encore_rewrite_macho(data, s, {}, systemExports, false, report);
     entries = encore_parse_imports(result).entries;
     assert(entries[0].library == core && !entries[0].weak);
     assert(entries[2].library == s.compatPath && entries[2].weak);
-    assert(report.standInNames.count("_missing") && report.missingNames.count("_missing"));
+    assert(report.standInNames.count(sharedSymbol) && report.missingNames.count(sharedSymbol));
     name(152, "/System/Library/Frameworks/_LocationEssentials.framework/_LocationEssentials");
     name(1440, "_OBJC_CLASS_$_CLLocation");
     entries = encore_parse_imports(run(data, s)).entries;
     assert(entries[2].library == location && !entries[2].weak);
-    std::cout << "Span, forced weak imports, re-exports and CoreLocation OK\n";
+    name(152, "/System/Library/Frameworks/UIKit.framework/UIKit");
+    name(1440, "_$s5UIKitFixtureMp");
+    entries = encore_parse_imports(run(data, s)).entries;
+    assert(entries[2].library == swiftUI && !entries[2].weak);
+
+    name(56, "/System/Library/Frameworks/Foundation.framework/Foundation");
+    name(1280, "_OBJC_CLASS_$_NSPort");
+    assert(encore_parse_imports(run(data, s)).entries[0].weak);
+    name(152, coreFoundation);
+    entries = encore_parse_imports(run(data, s)).entries;
+    assert(entries[0].library == coreFoundation && !entries[0].weak);
+    std::cout << "Span, forced weak imports, re-exports, CoreLocation, SwiftUI and CoreFoundation OK\n";
+}
+
+void checkMetadata() {
+    Bytes fields(256);
+    put(fields, 0, 0xfeedfacfu); put(fields, 4, 0x0100000cu); put(fields, 12, 6u);
+    put(fields, 16, 1u); put(fields, 20, 152u);
+    put(fields, 32, 0x19u); put(fields, 36, 152u); put(fields, 96, 1u);
+    memcpy(fields.data() + 104, "__swift5_fieldmd", 16);
+    put(fields, 144, uint64_t(40)); put(fields, 152, 192u);
+    put(fields, 200, 12u << 16); put(fields, 204, 2u); put(fields, 228, 4u);
+    auto expected = fields;
+    put(expected, 216, int32_t(-9));  // Empty label points at the last byte of the field count.
+    assert(encore_name_fields(fields) == 1 && fields == expected);
+    assert(encore_name_fields(fields) == 0 && fields == expected);
+    put(fields, 204, 3u); put(fields, 216, 0u);
+    expected = fields;
+    assert(encore_name_fields(fields) == 0 && fields == expected);
+
+    Bytes link(256);
+    put(link, 0, 0xfeedfacfu); put(link, 4, 0x0100000cu); put(link, 12, 6u);
+    put(link, 16, 2u); put(link, 20, 40u);
+    put(link, 32, 2u); put(link, 36, 24u); put(link, 40, 80u); put(link, 48, 96u); put(link, 52, 8u);
+    put(link, 56, 0x80000033u); put(link, 60, 16u); put(link, 64, 128u); put(link, 68, 32u);
+    put(link, 128, 0x12345678u);
+    auto occupied = link;
+    put(occupied, 44, 1u);
+    expected = occupied;
+    encore_keep_link_data(occupied);
+    assert(occupied == expected);
+    expected = link;
+    put(expected, 48, 160u); put(expected, 52, 0u);
+    encore_keep_link_data(link);
+    assert(link == expected);
+    std::cout << "Swift field names and trailing export data OK\n";
 }
 
 void checkProcessor() {
@@ -132,6 +184,22 @@ void checkProcessor() {
     assert(fitted.replaced == 1 && fitted.left == 1);
     put(original, 192, 0xc8dffc20u);  // LDAR, same registers
     assert(original == data);
+    Processor a12;
+    a12.rcpc2 = a12.ownSegment = false;
+    fitted = encore_fit_processor(data, a12);
+    assert(!fitted.replaced && fitted.left == 1 && data == original);
+    data.resize(4104);
+    put(data, 136, uint64_t(4096)); put(data, 144, uint64_t(8)); put(data, 152, 4096u);
+    put(data, 4096, 0xd9000020u); put(data, 4100, 0xd65f03c0u);
+    original = data;
+    data[4095] = 1;  // Never overwrite non-empty padding.
+    fitted = encore_fit_processor(data, a12);
+    assert(!fitted.replaced && fitted.left == 1 && data[4095] == 1);
+    data = original;
+    fitted = encore_fit_processor(data, a12);
+    assert(fitted.replaced == 1 && !fitted.left && data.size() == original.size());
+    assert(!memcmp(data.data(), original.data(), 184 + 1024));
+    assert((data[4099] & 0xfc) == 0x14 && !memcmp(data.data() + 4100, original.data() + 4100, 4));
     std::cout << "Processor feature checks, replacement and remaining instruction count OK\n";
 }
 }
@@ -195,13 +263,29 @@ int main() {
     put(section, 1060, (400u << 9) | 1u);
     memcpy(section.data() + 1680, create, sizeof create);
     assert(routed(section) == "_encore_perception_check");
+    auto tagged = check;
+    const char tag[] = "_$s7SwiftUI24_TagTraitWritingModifierVMa";
+    memcpy(tagged.data() + 1360, tag, sizeof tag);
+    put(tagged, 16, 4u); put(tagged, 20, 248u);
+    put(tagged, 256, 0x32u); put(tagged, 260, 24u); put(tagged, 264, 2u);
+    put(tagged, 268, 18u << 16);
+    assert(routed(tagged) == availability);
+    put(tagged, 268, 26u << 16);
+    assert(routed(tagged) == "_encore_perception_check");
+    const char platform[] = "___isPlatformVersionAtLeast";
+    memcpy(tagged.data() + 1280, platform, sizeof platform);
+    put(tagged, 1056, 0xfdu);  // Special library ordinal (-3).
+    assert(routed(tagged) == platform);
+    s.compatExports.insert("_encore_platform_at_least");
+    assert(routed(tagged) == "_encore_platform_at_least");
     const char module[] = "\0SwiftUIIntrospect", type[] = "\0PlatformViewVersion";
     memcpy(check.data() + 1800, module, sizeof module);
     assert(routed(check) == availability);
     memcpy(check.data() + 1900, type, sizeof type);
     assert(routed(check) == "_encore_perception_check");
-    std::cout << "SwiftUI Section and Introspect checks OK\n";
+    std::cout << "SwiftUI Section, tag, platform and Introspect checks OK\n";
     std::cout << "Swift lookups OK (formats 1/2/3, addends, weak imports, shared names, arm64e, missing exports)\n";
     checkProviders();
+    checkMetadata();
     checkProcessor();
 }
