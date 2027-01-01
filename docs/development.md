@@ -20,7 +20,7 @@ make package
 
 ## 组件压缩与加载
 
-[上游打包脚本](https://github.com/px86-dev/Encore-Lite/blob/dae3a70bec61d8e1fdb283993b9e9fe43fd3356e/tweak/build.py#L222-L261) 将 deb 的数据打成 `data.tar.xz`。本项目按归档顺序读取所选组件，常规版五套 40 个文件，iOS 15 专用版一套 11 个文件，按文件名将不同版本的同名文件排在一起，写入无压缩 ZIP，再整体压缩为 `Components.xz`。XZ 使用预设 6，解码字典为 8 MiB。IPA 本身仍是标准 ZIP。
+[上游打包脚本](https://github.com/px86-dev/Encore-Lite/blob/dae3a70bec61d8e1fdb283993b9e9fe43fd3356e/tweak/build.py#L222-L261) 将 deb 的数据打成 `data.tar.xz`。本项目按归档顺序读取所选组件，常规版五套 40 个文件，iOS 15 专用版一套 11 个文件，按文件名将不同版本的同名文件排在一起，写入无压缩 ZIP，再整体压缩为 `Components.xz`。XZ 使用预设 6。常规版采用 12 MiB 字典以复用相邻 iOS 17 主库的相同数据，iOS 15 专用版保持 8 MiB 字典。IPA 本身仍是标准 ZIP。
 
 每次导出时，App 先校验组件包 SHA-256，再用系统 Compression 流式解压到任务目录，核对解压长度。临时 ZIP 常规版约占 50.22 MiB，iOS 15 专用版约占 25.89 MiB，均受 64 MiB 上限约束，ZIPFoundation 仅提取本机对应的目录并校验 CRC。提取结束或失败都会清理临时 ZIP。更新组件后请重新生成 `Components.xz` 和 `Components.json`，切换旧版构建目录时先执行 `make clean`。
 

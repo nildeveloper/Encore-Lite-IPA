@@ -80,6 +80,8 @@ def assets():
     assert deb in (ROOT / '.github/workflows/release.yml').read_text()
     payload = (ROOT / 'Resources/Components.xz').read_bytes()
     assert sha256(payload).hexdigest() == MANIFEST['components_hash']
+    limit = 5 if MANIFEST['component_keys'] == ['15'] else 6
+    assert len(payload) <= limit << 20, 'Check XZ dictionary size and component ordering'
     raw = lzma.decompress(payload, format=lzma.FORMAT_XZ)
     assert len(raw) == MANIFEST['archive_size'] <= 64 << 20
     with ZipFile(io.BytesIO(raw)) as z:
