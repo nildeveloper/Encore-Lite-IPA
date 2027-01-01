@@ -41,17 +41,37 @@ private struct SaveFiles: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
 }
 
+private struct ShareFile: UIViewControllerRepresentable, Identifiable {
+    let id: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [id], applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
 struct ContentView: View {
     @StateObject private var model = ExportModel()
     @State private var showingPicker = false
     @State private var saving = false
+    @State private var sharing: ShareFile?
     @State private var confirmClean = false
     @State private var cleanNotice: UUID?
     @State private var started = false
     private let tint = Color(red: 0.05, green: 0.47, blue: 0.49)
 
     var body: some View {
-        NavigationStack {
+        Group {
+            if #available(iOS 16, *) {
+                NavigationStack { screen }
+            } else {
+                NavigationView { screen }.navigationViewStyle(.stack)
+            }
+        }
+        .tint(tint)
+    }
+
+    private var screen: some View {
+        Group {
             List {
                 Section {
                     HStack(spacing: 14) {
@@ -72,7 +92,7 @@ struct ContentView: View {
                 } header: {
                     Text("本机系统")
                 } footer: {
-                    Text("自动读取本机系统符号，支持 iOS 16.x 和 17.0～17.3.x。")
+                    Text(model.supportText)
                 }
                 Section {
                     Button {
@@ -117,8 +137,17 @@ struct ContentView: View {
                         Label("已打包，需重新签名", systemImage: "checkmark.seal").font(.headline)
                         Text(result.summary).font(.footnote).foregroundStyle(.secondary)
                         Button { saving = true } label: { Label("将 IPA 和报告存入文件", systemImage: "folder.badge.plus") }
-                        ShareLink(item: result.ipa) { Label("分享 IPA", systemImage: "square.and.arrow.up") }
-                        ShareLink(item: result.report) { Label("分享 JSON 报告", systemImage: "doc.text") }
+                        if #available(iOS 16, *) {
+                            ShareLink(item: result.ipa) { Label("分享 IPA", systemImage: "square.and.arrow.up") }
+                            ShareLink(item: result.report) { Label("分享 JSON 报告", systemImage: "doc.text") }
+                        } else {
+                            Button { sharing = ShareFile(id: result.ipa) } label: {
+                                Label("分享 IPA", systemImage: "square.and.arrow.up")
+                            }
+                            Button { sharing = ShareFile(id: result.report) } label: {
+                                Label("分享 JSON 报告", systemImage: "doc.text")
+                            }
+                        }
                     } header: {
                         Text("导出结果")
                     } footer: {
@@ -152,6 +181,7 @@ struct ContentView: View {
             .sheet(isPresented: $saving) {
                 if let result = model.result { SaveFiles(files: [result.ipa, result.report]) }
             }
+            .sheet(item: $sharing) { $0 }
             .alert("无法完成操作", isPresented: Binding(get: { model.error != nil },
                                                   set: { if !$0 { model.error = nil } })) {
                 Button("知道了", role: .cancel) {}
@@ -185,6 +215,5 @@ struct ContentView: View {
                 model.refresh()
             }
         }
-        .tint(tint)
     }
 }

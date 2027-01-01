@@ -110,6 +110,7 @@ RewriteSettings settings(const std::string &assets, const target::System &system
     RewriteSettings s;
     s.compatPath = compat;
     s.runtimeHooks = system.runtimeHooks;
+    s.preferHostProviders = system.key == "15";
     s.standaloneSwiftLookups = !system.runtimeHooks.empty();
     auto read = [&](const char *name, auto &names, bool catalog) {
         std::ifstream in(assets + "/config/" + name);
@@ -145,6 +146,10 @@ Bytes embedPaths(Bytes image, const std::string &relative, std::set<std::string>
         (encore_has_rpath(image, "@loader_path/" + up + "Frameworks") ||
          (program && encore_has_rpath(image, "@executable_path/" + up + "Frameworks"))))
         for (const auto &path : system.libraries) paths[path] = "@rpath/e/" + filename(path);
+    if (program) {
+        const auto size = encore_header_size(image, paths);
+        if (size > 16384) image = encore_shorten_header(std::move(image), size - 16384);
+    }
     return encore_move_libraries(std::move(image), paths, used);
 }
 }

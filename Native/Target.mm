@@ -39,10 +39,10 @@ Processor processor() {
 System::System(uint32_t v) : version(v) {
     NSOperatingSystemVersion os = {(NSInteger)(v >> 16), (NSInteger)((v >> 8) & 255), (NSInteger)(v & 255)};
     const ELSystem *system = ELSystemFor(os);
-    if (!system || !(system->capabilities & ELCapExport))
-        throw std::runtime_error("独立 IPA 导出仅支持 iOS 16.x 和 17.0～17.3.x");
-    key = std::to_string(system->major);
-    if (system->byMinor) key += "." + std::to_string(os.minorVersion);
+    if (!system || !(system->capabilities & ELCapExport) || (system->major == 15 && os.minorVersion > 8))
+        throw std::runtime_error("独立 IPA 导出仅支持 iOS 15.0～15.8.x、16.x 和 17.0～17.3.x");
+    key = system->folder ? system->folder : std::to_string(system->major);
+    if (system->byMinor && !system->folder) key += "." + std::to_string(os.minorVersion);
     libraries.assign(system->provided, system->provided + system->providedCount);
     runtimeHooks = system->runtimeHooks;
     packs = system->packs;
@@ -53,7 +53,7 @@ Reference::Reference() : source(encore_cache_exports()) {
     images = source->imagePaths();
     std::sort(images.begin(), images.end());
     if (images.empty()) throw std::runtime_error("无法读取系统镜像清单");
-    // Use stable exports shared by 16 and 17. Image counts and paths differ across devices.
+    // Use stable exports shared by all supported systems. Image counts and paths differ across devices.
     const std::pair<const char *, const char *> required[] = {
         {"/usr/lib/libSystem.B.dylib", "_malloc"},
         {"/usr/lib/libobjc.A.dylib", "_objc_msgSend"},

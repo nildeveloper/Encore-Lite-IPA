@@ -1,6 +1,12 @@
 # 更新日志
 
-## 0.1.3
+## 0.1.3 Beta 2（构建 5）
+
+- 同步 [Encore-Lite 0.6.12](https://github.com/px86-dev/Encore-Lite/tree/dae3a70bec61d8e1fdb283993b9e9fe43fd3356e)，更新兼容库、跨框架符号匹配、超长可执行文件头处理及 Metal 数学函数兼容。
+- 新增 **iOS 15.0～15.8.x 专用 IPA**，文件名带 `-iOS15`。支持旧系统导航和分享，补充 Swift 元数据缓存，从多语言表生成缺失的翻译文件。常规包仍支持 iOS 16.x 和 17.0～17.3.x。
+- 针对 [#1](https://github.com/nildeveloper/Encore-Lite-IPA/issues/1)，为发布包和 Theos 包写入与工具包名一致的 App ID，保留选择器和分享导入。iOS 16.5.1 上的 TrollStore 复测结果尚未确认。
+
+## 0.1.3 Beta 1（构建 4）
 
 针对 [#1](https://github.com/nildeveloper/Encore-Lite-IPA/issues/1) 反馈的 IPA 选择无响应问题，调整了导入流程。兼容组件沿用 Encore-Lite 0.6.8，支持范围仍为 iOS 16.x 和 17.0.x ～ 17.3.x。
 

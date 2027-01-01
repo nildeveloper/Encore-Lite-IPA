@@ -346,6 +346,25 @@ uint64_t encore_header_room(const Bytes &d) {
     return first;
 }
 
+// Without what nothing on a phone reads, until the header is `excess` bytes shorter: the version of the sources, the list of data in the code (for
+// debuggers), and the note about encryption of a program that is not encrypted any more. If that is not enough it stays as it is: Uber's has 19 KB.
+Bytes encore_shorten_header(Bytes d, uint64_t excess) {
+    uint64_t spare = 0;
+    eachCommand(d, [&](uint32_t cmd, uint32_t length, uint64_t at) { if (cmd == 0x2A || cmd == 0x29 || (cmd == 0x2C && !load<uint32_t>(d, at + 16))) spare += length; });
+    if (spare < excess) return d;
+    for (uint32_t useless : {0x2Au, 0x29u, 0x2Cu}) {
+        if (!excess) break;
+        uint64_t found = 0; uint32_t size = 0;
+        eachCommand(d, [&](uint32_t cmd, uint32_t length, uint64_t at) { if (cmd == useless && (cmd != 0x2C || !load<uint32_t>(d, at + 16))) { found = at; size = length; } });
+        if (!found) continue;
+        const uint32_t count = load<uint32_t>(d, 16), all = load<uint32_t>(d, 20); const uint64_t end = 32ULL + all;
+        memmove(d.data() + found, d.data() + found + size, end - found - size); memset(d.data() + end - size, 0, size);
+        store<uint32_t>(d, 16, count - 1); store<uint32_t>(d, 20, all - size);
+        excess -= std::min<uint64_t>(excess, size);
+    }
+    return d;
+}
+
 Bytes encore_redirect_runtime(Bytes d, bool own) {
     static const std::map<std::string, std::string> names = {{"_swift_getGenericMetadata", "_$encoreGenericMetadata"}, {"_swift_getWitnessTable", "_$encoreWitnessTable"}};
     ImportTable table;
@@ -720,7 +739,13 @@ Bytes encore_rewrite_macho(Bytes original, const RewriteSettings &S, const Findi
     // Patched by an older version, whose library had what this one leaves to iOS 16: the library that has it.
     auto returnedTo = [&](const Import &e) -> std::string {
         const std::string &n = e.name;
-        if (e.library != S.compatPath || inExports(n) || reexported(n)) return "";
+        if (e.library != S.compatPath || reexported(n)) return "";
+        if (inExports(n)) {     // also a name that both have and no list gives to ours, such as MusicLibrary.Error from iOS 16.4 on
+            const std::string module = mangledModule(n);
+            if (!S.forced.count(n) && !S.catalog.count(module + "\t" + n) && !known(found.missing, module, n))
+                for (auto &l : libs) if (isSystem(l) && encore_library_leaf(l) == module && sys.has(l, n)) return l;
+            return "";
+        }
         for (auto &l : libs) if (l != S.compatPath && isSystem(l) && sys.has(l, n)) return l;
         for (auto &o : found.overlay) if (o.second.count(n)) return "/usr/lib/swift/libswift" + o.first + ".dylib";
         if (starts(n, "_$s")) for (auto &o : sys.overlays()) if (sys.has(o, n)) return o;

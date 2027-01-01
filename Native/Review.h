@@ -115,14 +115,14 @@ struct Review {
     void compare(NSString *file, const ImportTable &before, const ImportTable &after, bool plainArm64) {
         if (before.entries.size() != after.entries.size()) {
             for (const auto &entry : before.entries)
-                if (!system.packs && plainArm64 && encore_is_swift_lookup(entry))
+                if (!system.runtimeHooks.empty() && plainArm64 && encore_is_swift_lookup(entry))
                     throw std::runtime_error("无法核对 Swift 类型解析入口，导入表长度发生变化");
             [incomparable addObject:file];
             return;
         }
         for (size_t i = 0; i < before.entries.size(); ++i) {
             const auto &original = before.entries[i], &now = after.entries[i];
-            if (system.packs) {
+            if (system.packs || system.key == "15") {
                 // The new runtime exports the original names too. Count both routes to the embedded library.
                 if (original.library == "/usr/lib/swift/libswiftCore.dylib" &&
                     filename(now.library) == filename(compat) && now.library.find("/e/") != std::string::npos) {
@@ -132,7 +132,7 @@ struct Review {
                         (now.name == original.name || now.name == "_$encoreWitnessTable");
                     if (generic || witness) packCalls++;
                 }
-            } else if (encore_is_swift_lookup(original)) {
+            } else if (!system.runtimeHooks.empty() && encore_is_swift_lookup(original)) {
                 if (!plainArm64) {
                     if (original.name.back() == '2') skippedABI++;
                 } else if (original.format == 0 && original.name.back() != '2' && now.library == original.library) {
@@ -204,7 +204,7 @@ struct Review {
     }
 
     NSDictionary *json() const {
-        NSString *swift = system.packs ?
+        NSString *swift = (system.packs || system.key == "15") ?
             [NSString stringWithFormat:@"Swift 泛型与协议调用转接 %d 项", packCalls] :
             [NSString stringWithFormat:@"Swift 类型解析转接 %d 项，其中新版入口 %d 项", lookups, versioned];
         NSString *summary = [NSString stringWithFormat:

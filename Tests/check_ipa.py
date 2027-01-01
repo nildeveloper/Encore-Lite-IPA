@@ -18,6 +18,11 @@ def check(ipa):
         app = Path(tmp) / 'Payload/EncoreIPA.app'
         exe = app / 'EncoreIPA'
         resources = [p for p in RESOURCES.iterdir() if p.is_file() and not p.name.startswith('.')]
+        keys = json.loads((ROOT / 'Resources/Components.json').read_bytes())['component_keys']
+        assert keys in (['15'], ['16', '17.0', '17.1', '17.2', '17.3'])
+        minimum = '15.0' if keys == ['15'] else '16.0'
+        if keys == ['15']:
+            resources.extend(ROOT / 'docs/licenses' / name for name in ('libavif.txt', 'dav1d.txt'))
         resources.extend(ROOT / 'Resources' / name for name in ('Components.xz', 'Components.json'))
         expected = {'EncoreIPA', '_CodeSignature/CodeResources', *(p.name for p in resources)}
         with ZipFile(ipa) as z:
@@ -29,27 +34,29 @@ def check(ipa):
             bundled = (app / source.name).read_bytes()
             if source.name == 'Info.plist':
                 info = plistlib.loads(bundled)
-                assert info == plistlib.loads(source.read_bytes())
-                assert info['MinimumOSVersion'] == '16.0'
+                assert info == dict(plistlib.loads(source.read_bytes()), MinimumOSVersion=minimum)
                 assert info['CFBundleShortVersionString'] == '0.1.3'
-                assert info['CFBundleVersion'] == '4'
+                assert info['CFBundleVersion'] == '5'
                 assert f"Version: {info['CFBundleShortVersionString']}" in (ROOT / 'control').read_text().splitlines()
             else:
                 assert bundled == source.read_bytes(), source.name
         manifest = json.loads((app / 'Components.json').read_bytes())
         assert set(manifest) == {'package_version', 'component_keys', 'components_hash', 'archive_size'}
         assert manifest['package_version'] == json.loads((ROOT / 'Native/Upstream.json').read_bytes())['release']
-        assert manifest['component_keys'] == ['16', '17.0', '17.1', '17.2', '17.3']
+        assert manifest['component_keys'] == keys
         assert os.access(exe, os.X_OK)
         assert subprocess.check_output(['lipo', '-archs', exe], text=True).strip() == 'arm64'
         load = subprocess.check_output(['otool', '-l', exe], text=True).split()
         assert load[load.index('platform') + 1] in ('2', 'IOS', 'iOS')
-        assert load[load.index('minos') + 1] == '16.0'
+        assert load[load.index('minos') + 1] == minimum
         libs = subprocess.check_output(['otool', '-L', exe], text=True).splitlines()[1:]
         for line in libs:
             assert line.strip().startswith(('/System/Library/Frameworks/', '/usr/lib/')), line
         subprocess.run(['codesign', '--verify', '--strict', app], check=True)
-    print(f'{ipa.name} checked: arm64 iOS 16.0, {len(libs)} system libraries, resources and signature OK')
+        identity = plistlib.loads(subprocess.check_output(['codesign', '-d', '--entitlements', '-', app]))
+        assert identity == {'application-identifier': 'TROLLTROLL.' + info['CFBundleIdentifier'],
+                            'com.apple.developer.team-identifier': 'TROLLTROLL'}
+    print(f'{ipa.name} checked: arm64 iOS {minimum}, {len(libs)} system libraries, resources and signature OK')
 
 
 if __name__ == '__main__':

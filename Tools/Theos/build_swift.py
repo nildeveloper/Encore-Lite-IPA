@@ -68,7 +68,7 @@ def main():
     tmp = BUILD / 'temp'
     tmp.mkdir(parents=True, exist_ok=True)
     os.environ['TMPDIR'] = str(tmp)
-    common = ['swiftc', '-target', 'arm64-apple-ios16.0', '-sdk', SDK, *swift_flags(),
+    common = ['swiftc', '-target', 'arm64-apple-ios' + os.environ['ENCORE_MIN_IOS'], '-sdk', SDK, *swift_flags(),
               '-module-cache-path', BUILD / 'clang', '-parse-as-library', '-swift-version', '5',
               '-O', '-whole-module-optimization', '-emit-object']
     subprocess.run([*common, '-module-name', 'ZIPFoundation', '-emit-module',

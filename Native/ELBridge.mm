@@ -189,6 +189,8 @@ void embed(NSString *app, const std::string &assets, std::set<std::string> &used
                 stats.collectStandIns = true;
                 image.data = encore_rewrite_macho(std::move(image.data), settings, ref.findings, source, widget, stats);
                 review.recordSymbols(rel, stats);
+            } else if (settings.preferHostProviders) {
+                encore_give_caches(image.data);
             }
             if (size_t count = encore_name_fields(image.data)) review.swiftFieldsNamed[rel] = @(count);
             image.data = ipa::embedPaths(std::move(image.data), rel.UTF8String, used, system);

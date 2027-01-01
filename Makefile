@@ -1,5 +1,12 @@
 THEOS ?= $(HOME)/theos
-TARGET := iphone:clang:17.3.1:16.0
+export ENCORE_MIN_IOS := 16.0
+ifneq ($(wildcard Resources/Components.json),)
+ifeq ($(shell python3 -c 'import json; print(json.load(open("Resources/Components.json"))["component_keys"] == ["15"])'),True)
+export ENCORE_MIN_IOS := 15.0
+EXTRA_NOTICES := docs/licenses/libavif.txt docs/licenses/dav1d.txt
+endif
+endif
+TARGET := iphone:clang:17.3.1:$(ENCORE_MIN_IOS)
 ARCHS := arm64
 PACKAGE_FORMAT := ipa
 FINALPACKAGE := 1
@@ -19,7 +26,7 @@ include $(THEOS)/makefiles/common.mk
 APPLICATION_NAME := EncoreIPA
 EncoreIPA_FILES := $(wildcard Native/Core/*.cpp) Native/Target.mm Native/Image.cpp Native/ELBridge.mm
 EncoreIPA_OBJ_FILES := $(SWIFT_BUILD)/EncoreIPA.o $(SWIFT_BUILD)/ZIPFoundation.o
-EncoreIPA_RESOURCE_FILES := Resources/Components.xz Resources/Components.json $(addprefix Tools/Theos/Resources/,Info.plist PrivacyInfo.xcprivacy ZIPFoundation-LICENSE.txt) $(wildcard Tools/Theos/Resources/*.png)
+EncoreIPA_RESOURCE_FILES := $(EXTRA_NOTICES) Resources/Components.xz Resources/Components.json $(addprefix Tools/Theos/Resources/,Info.plist PrivacyInfo.xcprivacy ZIPFoundation-LICENSE.txt) $(wildcard Tools/Theos/Resources/*.png)
 EncoreIPA_FRAMEWORKS := UIKit Foundation SwiftUI UniformTypeIdentifiers CryptoKit
 EncoreIPA_LIBRARIES := z compression
 EncoreIPA_OBJCFLAGS := -fobjc-arc
@@ -35,8 +42,9 @@ after-clean::
 	@rm -rf "$(CURDIR)/.build/theos"
 
 before-package::
+	@plutil -replace MinimumOSVersion -string "$(ENCORE_MIN_IOS)" "$(THEOS_STAGING_DIR)/Applications/EncoreIPA.app/Info.plist"
 	@plutil -convert binary1 "$(THEOS_STAGING_DIR)/Applications/EncoreIPA.app/Info.plist"
-	@codesign --force --sign - --timestamp=none "$(THEOS_STAGING_DIR)/Applications/EncoreIPA.app"
+	@python3 -B Tools/sign_app.py "$(THEOS_STAGING_DIR)/Applications/EncoreIPA.app"
 	@codesign --verify --strict "$(THEOS_STAGING_DIR)/Applications/EncoreIPA.app"
 	@rm -f "$(_THEOS_IPA_PACKAGE_FILENAME)"
 

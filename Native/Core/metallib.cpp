@@ -356,7 +356,7 @@ struct TypeDef { u64 code; Ops ops; };
 struct Context {
     const Item *mod;
     std::set<i64> lowered;                  // intrinsics whose every call was lowered away
-    std::vector<Ops> addedTypes; std::map<i64, i64> retyped;     // lowerReads: function types, and the declarations that get them
+    std::vector<TypeDef> addedTypes; std::map<i64, i64> retyped; // types that passes asked for, and the declarations that lowerReads gives another
     std::map<i64, std::string> names;
     std::vector<TypeDef> types;
     ModuleValues values;
@@ -387,6 +387,11 @@ struct Context {
     i64 findType(u64 code, const Ops &want) const {
         for (size_t i = 0; i < types.size(); i++) if (types[i].code == code && types[i].ops == want) return (i64)i;
         return -1;
+    }
+    i64 needType(u64 code, const Ops &want) {
+        i64 t = findType(code, want);
+        if (t < 0) { t = (i64)types.size(); types.push_back({code, want}); addedTypes.push_back({code, want}); }
+        return t;
     }
 };
 
@@ -747,6 +752,51 @@ int lowerFunnelShifts(Function &F) {                    // llvm.fshl/fshr -> shi
     return n;
 }
 
+// llvm.abs/smax/smin/umax/umin (LLVM 12) -> a comparison and a select. The compiler of an A16 does not know llvm.abs.i32 ("Undefined symbols",
+// Leica LUX, issue 237), and an A11's makes a shader with llvm.umin.i32 that draws nothing (Gemini, issue 287).
+int lowerMinMax(Function &F) {
+    static const std::map<std::string, u64> known = {{"llvm.abs", 40}, {"llvm.smax", 38}, {"llvm.smin", 40}, {"llvm.umax", 34}, {"llvm.umin", 36}};     // slt, sgt, slt, ugt, ult
+    Context &ctx = F.ctx; int n = 0;
+    std::vector<Function::Entry> items;
+    for (auto &e : F.items) {
+        if (e.kind == Function::Entry::Instruction && e.inst->code == 34) {
+            Inst *x = e.inst;
+            size_t idx = 2 + (x->items.at(1).raw >> 17 & 1);
+            Target callee = x->items.at(idx + 1).target;
+            auto found = callee.kind == Target::ModuleValue || callee.kind == Target::Forward ? ctx.names.find(callee.id) : ctx.names.end();
+            std::string name = found == ctx.names.end() ? "" : found->second;
+            auto what = known.find(name.substr(0, name.find('.', 5)));
+            if (what != known.end()) {
+                i64 ret = (i64)ctx.ops((i64)x->items.at(idx).raw).at(1), i1 = ctx.needType(7, {1});
+                const bool vector = ctx.code(ret) == 12;
+                if (!vector && ctx.code(ret) != 7) fail("minimum or maximum of an unsupported type");
+                i64 truth = vector ? ctx.needType(12, {ctx.ops(ret).at(0), (u64)i1}) : i1;
+                auto make = [&](u64 code, std::vector<Operand> ops, i64 type) {
+                    Inst *i = F.addInst(code, std::move(ops), 3);
+                    i->hasValue = true; i->type = type;
+                    items.push_back({Function::Entry::Instruction, nullptr, i});
+                    return Target::of(i);
+                };
+                Target a = x->items.at(idx + 2).target, b = x->items.at(idx + 3).target, yes = a, no = b;
+                if (what->first == "llvm.abs") {                // its second argument only says what the smallest number gives
+                    b = vector ? Target::of(F.addConst(ret, F.arena.record(3, 2, {}))) : intConst(F, ret, 0);
+                    yes = make(2, {Operand::ref(b, true), Operand::ref(a, false), Operand::number(1)}, ret); no = a;       // x < 0 ? -x : x
+                }
+                Target less = make(28, {Operand::ref(a, true), Operand::ref(b, false), Operand::number(what->second)}, truth);
+                x->code = 29; x->abbrev = 3; x->type = ret;
+                x->items = {Operand::ref(yes, true), Operand::ref(no, false), Operand::ref(less, true)};
+                ctx.lowered.insert(callee.id); n++;
+            }
+        }
+        items.push_back(e);
+    }
+    if (n) {
+        F.items = items; F.insts.clear();
+        for (auto &e : F.items) if (e.kind == Function::Entry::Instruction && e.inst->hasValue) F.insts.push_back(e.inst);
+    }
+    return n;
+}
+
 // AIR 2.8 (iOS 26) reads a texture with two arguments more: a sampler from air.get_read_sampler, which iOS 16 does not know ("unlowered
 // function call", Leica LUX), and an offset, which is always zero. Both are left out, which gives AIR 2.5's function of the same name.
 int lowerReads(Function &F) {
@@ -787,8 +837,7 @@ int lowerReads(Function &F) {
             ops[2 + at] != ops[4] || !null) fail("a texture is read in another way");
         Ops want = ops;
         want.erase(want.begin() + (long)(2 + at)); want.erase(want.begin() + 3);
-        i64 type = ctx.findType(21, want);
-        if (type < 0) { type = (i64)ctx.types.size(); ctx.types.push_back({21, want}); ctx.addedTypes.push_back(want); }
+        i64 type = ctx.needType(21, want);
         x->items[idx] = Operand::number((u64)type);
         x->items.erase(x->items.begin() + (long)(idx + 2 + at)); x->items.erase(x->items.begin() + (long)(idx + 3));
         ctx.retyped[id] = type;
@@ -806,10 +855,10 @@ int lowerReads(Function &F) {
     return (int)samplers.size();
 }
 
-// The declarations and types that lowerReads asked for.
+// The types that passes asked for, and the declarations of lowerReads.
 void retypeReads(Item *mod, Context &ctx, Arena &arena) {
     Item *table = first(find(mod, TYPE));
-    for (auto &ops : ctx.addedTypes) table->items.push_back(arena.record(3, 21, ops));
+    for (auto &added : ctx.addedTypes) table->items.push_back(arena.record(3, added.code, added.ops));
     for (Item *r : table->items) if (r->isRecord() && r->code == 1) r->ops.at(0) += ctx.addedTypes.size();
     i64 id = 0;
     for (Item *r : mod->items) if (isGlobalValue(r)) {
@@ -1070,7 +1119,7 @@ void rewriteModule(Module &m, Item *mod, Arena &arena, const Compiler &target) {
     for (size_t i = 0; i < bodies.size(); i++) functions.push_back(decodeFunction(ctx, arena, bodies[i], i));
     Added added = setAirVersions(mod, ctx, arena, target);
     int total = 0;
-    for (auto &F : functions) total += lowerUnaryOps(*F) + stripPhiFlags(*F) + lowerFunnelShifts(*F) + lowerReads(*F);
+    for (auto &F : functions) total += lowerUnaryOps(*F) + stripPhiFlags(*F) + lowerFunnelShifts(*F) + lowerMinMax(*F) + lowerReads(*F);
     if (!ctx.lowered.empty()) {         // an intrinsic the old compiler does not know must not stay declared under its name
         Item *rec = nullptr;
         for (Item *b : m.top) if (b->id == STRTAB) { for (Item *r : b->items) if (r->isRecord() && r->hasBlob) { rec = r; break; } break; }
@@ -1081,7 +1130,7 @@ void rewriteModule(Module &m, Item *mod, Arena &arena, const Compiler &target) {
             id++;
         }
     }
-    if (!ctx.retyped.empty()) retypeReads(mod, ctx, arena);
+    if (!ctx.addedTypes.empty() || !ctx.retyped.empty()) retypeReads(mod, ctx, arena);
     if (total || added.consts || added.metadata) {
         for (size_t i = 0; i < bodies.size(); i++) {
             bodies[i]->items = encodeFunction(*functions[i], ctx.values.next + added.consts);

@@ -59,7 +59,7 @@ def project():
     for value in objs[target['buildConfigurationList']]['buildConfigurations']:
         options = objs[value]['buildSettings']
         assert options['MARKETING_VERSION'] == '0.1.3'
-        assert options['CURRENT_PROJECT_VERSION'] == '4'
+        assert options['CURRENT_PROJECT_VERSION'] == '5'
         assert options['INFOPLIST_FILE'] == 'App/Info.plist'
         assert options['SWIFT_OBJC_BRIDGING_HEADER'] == 'Native/ELBridge.h'
         assert {'-lz', '-lcompression'} <= set(options['OTHER_LDFLAGS'].split())
@@ -85,13 +85,15 @@ def assets():
     with ZipFile(io.BytesIO(raw)) as z:
         assert all(entry.compress_type == ZIP_STORED for entry in z.infolist())
         assert z.testzip() is None
-        keys = ['16', '17.0', '17.1', '17.2', '17.3']
-        assert MANIFEST['component_keys'] == keys
+        keys = MANIFEST['component_keys']
+        assert keys in (['15'], ['16', '17.0', '17.1', '17.2', '17.3'])
         expected = set()
         for key in keys:
             libs = ['EncoreApps16.dylib', 'libswift_errno.dylib', 'libswift_signal.dylib', 'libswift_stdio.dylib']
             if key == '16':
-                libs.extend(['EncoreUIKit16.dylib', 'libswiftObservation.dylib', 'libswiftSynchronization.dylib',
+                libs.append('EncoreUIKit16.dylib')
+            if key in ('15', '16'):
+                libs.extend(['libswiftObservation.dylib', 'libswiftSynchronization.dylib',
                              'ContactProvider', 'ImagePlayground'])
             for name in libs:
                 entry = f'{key}/libraries/{name}'
@@ -99,12 +101,12 @@ def assets():
                 expected.add(entry)
             for name in ['catalog.tsv', 'forced.txt', 'split-overlays.txt']:
                 entry = f'{key}/config/{name}'
-                # The official iOS 17 catalog is intentionally empty.
+                # The official iOS 15 and 17 catalogs are intentionally empty.
                 assert bool(z.read(entry).strip()) == (name != 'catalog.tsv' or key == '16'), entry
                 expected.add(entry)
         assert len(z.namelist()) == len(expected) and set(z.namelist()) == expected
         assert len({sha256(z.read(f'{k}/libraries/EncoreApps16.dylib')).digest() for k in keys}) == len(keys)
-    print('Components: iOS 16, 17.0, 17.1, 17.2, 17.3 (25 arm64 libraries and 15 config files)')
+    print('Verified component sets:', ', '.join(keys), 'files:', len(expected))
 
 
 if __name__ == '__main__':

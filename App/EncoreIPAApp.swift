@@ -17,6 +17,7 @@ final class ExportModel: ObservableObject {
     @Published var target: ExportTarget?
     @Published var systemTitle = "正在识别系统"
     @Published var systemDetail = ""
+    @Published var supportText = "自动读取本机系统符号。"
     @Published var deviceStatus = "尚未检测"
     @Published var busy = false
     @Published var step = ""
@@ -30,7 +31,10 @@ final class ExportModel: ObservableObject {
         systemTitle = system.map { "iOS " + $0 } ?? "无法识别系统"
         systemDetail = [probe["machine"] as? String, probe["build"] as? String].compactMap { $0 }.joined(separator: " · ")
         do {
-            let selected = try ComponentManifest.load().target(from: probe)
+            let manifest = try ComponentManifest.load()
+            supportText = manifest.componentKeys == ["15"] ? "iOS 15 专用版，支持 15.0～15.8.x。" :
+                "常规版，支持 iOS 16.x 和 17.0～17.3.x。"
+            let selected = try manifest.target(from: probe)
             target = selected
             systemDetail = "\(selected.device) · \(selected.build) · 组件 \(selected.key)"
             let count = probe["images"] as? Int ?? 0

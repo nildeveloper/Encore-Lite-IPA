@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/px86-dev/Encore-Lite",
-  "revision": "dc1c54f9f6679ec875e6fdf70c6243b41ad0c339",
-  "release": "0.6.8",
-  "deb_sha256": "74afa40d26cca83a2ee459f7f8e73c680d324872d18d5c296486220fc9dd1ac0",
+  "revision": "dae3a70bec61d8e1fdb283993b9e9fe43fd3356e",
+  "release": "0.6.12",
+  "deb_sha256": "cdc58cfb6a85360e5222405ed895deaa1094994d00fadd22404475c8f390961f",
   "core_source": "tweak/patcher",
   "upstream_core_sha256": {
     "bytes.h": "ab60a2b26dcc38dbe2c1d925bf5810fd9d5480a1cfc7d7894152afc7e0c203aa",
@@ -10,18 +10,18 @@
     "fixups.cpp": "403c56fae5be9320d9f756fa858c7302fb82f4066e5ef210e22485d31e0f77a6",
     "ipa.cpp": "535f3177778dfd330986e13ef665b9f910833ab751b1e90f33babddec25100f4",
     "ipa.h": "4bba732faddb0f127850d8842f679338d964f6cac6da08a2d2e2a45b4e593aa8",
-    "metallib.cpp": "c32b8da28fcec3a8ed5cbee765831273e0f57c29920d478ee65978080a473326",
+    "metallib.cpp": "39a2785ff5647af84fc9f9fc2bb1a849efac76ef58275d65c2f0c69802ae4f53",
     "metallib.h": "58249c28e66bbd0f43afe16707c099a19c8b3448ffb85257a61968aa74553245",
     "processor.cpp": "05068f85d985a7b8f699dd5c0d09da0c006ec9a293e267ca4252f5a9434ad62d",
     "processor.h": "d38a0e7bb1988480288b4d4f2994e95897c57ac1c2bfe86e4b1f5ad1f44707ed",
-    "rewrite.cpp": "126279f31d45a0849810c6485cac99d71dc5b99914ef35d89728d384f3cc0600",
-    "rewrite.h": "664c30b40931bb03e7321c6414c4ea2c4547c35188100f17d3c59067c4b8fc5a"
+    "rewrite.cpp": "f69502adcbe349d325fcbc5f6053ecfd0153aa2fca6a128d96f1fe551f73a352",
+    "rewrite.h": "fd8a65505f1e5ee799fc0c22b02dbe4b8a5b856ab65e62d354f15f31d4a12281"
   },
   "official_sha256": {
     "Bundle.inc": "e2e39aefcc60ba1395f8a244771d3b7732d53bf09d9201d89ac96b23faff7684",
     "System.h": "ca685e629576ebcac488fa76bb17a2dc5abb2ecff95f28062ef52a37fece8542",
     "SystemVersion.h": "51b37a9f7e53fb4e18887a851a67e89bf71cc51f2bc5765352a97dad3c6cdebc",
-    "ios15/system.h": "63b70cf903a2f47e7ecf433acc0a2ec9b1a1d7018405e12a94dbee205e079957",
+    "ios15/system.h": "b4b1cfbe76367c175ff08fb382a65a8e2617a4139f755d1b9c9730a6a7333e33",
     "ios16/system.h": "4dbfbc2f89c0d3c03b37e95c44e53780c42be6baa8fd26fa4c83f1c3fc1fc702",
     "ios17/system.h": "80a60c4c7499db2fcacc4abcd49b9988dc1593ce935747e40dfa18136a53c444"
   }

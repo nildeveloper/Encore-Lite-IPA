@@ -10,7 +10,7 @@ struct ExportTarget {
             throw JobError("无法识别系统版本 \(version)")
         }
         guard let key = ELBridge.componentKey(packed) else {
-            throw JobError("独立 IPA 导出不支持 iOS \(version)，支持范围为 16.x 和 17.0～17.3.x")
+            throw JobError("独立 IPA 导出不支持 iOS \(version)，支持范围为 15.0～15.8.x、16.x 和 17.0～17.3.x")
         }
         self.version = version
         self.device = device
@@ -45,7 +45,8 @@ struct ComponentManifest: Decodable {
         }
         let system = try ExportTarget(version: version, device: device, build: build)
         guard componentKeys.contains(system.key) else {
-            throw JobError("缺少 iOS \(system.key) 的兼容组件")
+            let edition = system.key == "15" ? "iOS 15 专用版" : "常规版"
+            throw JobError("本包不含 iOS \(version) 组件，请安装 Encore IPA \(edition)。")
         }
         return system
     }
@@ -102,8 +103,9 @@ struct IPAResult {
 
 enum IPAJob {
     typealias Progress = (String, Double) -> Void
-    static let scratch = URL.temporaryDirectory.appendingPathComponent("EncoreJobs", isDirectory: true)
-    static let results = URL.cachesDirectory.appendingPathComponent("EncoreExports", isDirectory: true)
+    static let scratch = fm.temporaryDirectory.appendingPathComponent("EncoreJobs", isDirectory: true)
+    static let results = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("EncoreExports", isDirectory: true)
     private static let fm = ArchiveIO.fm
 
     static func clean() throws {
@@ -118,6 +120,33 @@ enum IPAJob {
             throw JobError("无法读取 \(bundle.lastPathComponent) 的 Info.plist")
         }
         return info
+    }
+
+    // iOS 15 reads per-language files. Preserve the original tables and any existing translations.
+    private static func expandTables(in app: URL) throws -> Int {
+        var count = 0
+        for path in try fm.subpathsOfDirectory(atPath: app.path) where path.hasSuffix(".loctable") {
+            let file = app.appendingPathComponent(path)
+            guard let table = NSDictionary(contentsOf: file) as? [String: Any] else { continue }
+            let name = file.deletingPathExtension().lastPathComponent
+            for (language, entry) in table {
+                guard language != "LocProvenance", ArchiveIO.safeName(language),
+                      language.rangeOfCharacter(from: .controlCharacters) == nil,
+                      let strings = entry as? [String: Any] else { continue }
+                let folder = file.deletingLastPathComponent().appendingPathComponent(language + ".lproj", isDirectory: true)
+                let groups = [("strings", strings.filter { $0.value is String }),
+                              ("stringsdict", strings.filter { $0.value is [String: Any] })]
+                for (ext, values) in groups where !values.isEmpty {
+                    let output = folder.appendingPathComponent(name + "." + ext)
+                    guard !fm.fileExists(atPath: output.path) else { continue }
+                    try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let data = try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
+                    try data.write(to: output, options: .withoutOverwriting)
+                    count += 1
+                }
+            }
+        }
+        return count
     }
 
     static func prepare(_ app: URL, target: ExportTarget) throws -> (String, [String: Any]) {
@@ -150,6 +179,7 @@ enum IPAJob {
             try fm.removeItem(at: app.appendingPathComponent(path))
         }
         details["bundle_id"] = identifier
+        if target.key == "15" { details["localized_files_added"] = try expandTables(in: app) }
         details["removed"] = removed
         details["stale_metadata_removed"] = stale.sorted()
         return (executable, details)

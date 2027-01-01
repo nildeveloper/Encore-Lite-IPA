@@ -20,6 +20,10 @@ permissions:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [standard, ios15]
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 25
     steps:
@@ -36,9 +40,9 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           curl --fail --silent --show-error --location --retry 3 --max-time 120 --proto '=https' \
-            https://repo.px86.dev/debs/dev.px86.encore-lite_0.6.8_iphoneos-arm64.deb \
+            https://repo.px86.dev/debs/dev.px86.encore-lite_0.6.12_iphoneos-arm64.deb \
             -o "$RUNNER_TEMP/encore.deb"
-          python3 -B Tools/prepare_assets.py --deb "$RUNNER_TEMP/encore.deb"
+          python3 -B Tools/prepare_assets.py --variant "${{ matrix.variant }}" --deb "$RUNNER_TEMP/encore.deb"
 
       - name: Check project and export fixtures
         run: |
@@ -48,12 +52,12 @@ jobs:
       - name: Build and verify the arm64 IPA
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
-        run: python3 -B Tools/build_release.py --tag "$RELEASE_TAG"
+        run: python3 -B Tools/build_release.py --variant "${{ matrix.variant }}" --tag "$RELEASE_TAG"
 
       - name: Save the IPA and checksum
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: encore-ipa
+          name: encore-ipa-${{ matrix.variant }}
           path: |
             dist/*.ipa
             dist/*.ipa.sha256
@@ -72,7 +76,8 @@ jobs:
       - name: Get verified build
         uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
-          name: encore-ipa
+          pattern: encore-ipa-*
+          merge-multiple: true
           path: dist
 
       - name: Attach files to the published release
@@ -82,7 +87,8 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          ipa=(Encore-Lite-IPA-*.ipa)
-          [[ ${#ipa[@]} -eq 1 && -f "${ipa[0]}" ]]
-          sha256sum --check --strict "${ipa[0]}.sha256"
-          gh release upload "$RELEASE_TAG" "${ipa[0]}" "${ipa[0]}.sha256" --repo "$GITHUB_REPOSITORY"
+          version="${RELEASE_TAG#v}"
+          base="Encore-Lite-IPA-${version%%-*}"
+          files=("$base.ipa" "$base-iOS15.ipa")
+          sha256sum --check --strict "$base.ipa.sha256" "$base-iOS15.ipa.sha256"
+          gh release upload "$RELEASE_TAG" "${files[@]}" "${files[@]/%/.sha256}" --repo "$GITHUB_REPOSITORY"

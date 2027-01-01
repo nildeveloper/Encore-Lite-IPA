@@ -2,13 +2,17 @@
 
 系统导出表能回答一个符号是否存在。即使函数可以找到，旧系统的 Swift 运行时仍可能无法解析新编译器产生的类型名称。独立导出时，应用的调用路径和运行环境会一起影响结果。
 
+## iOS 15
+
+专用包按[上游系统定义](../Native/Official/ios15/system.h)使用固定目录 `15`。优先从系统现有的 Swift 覆盖库查找迁移的符号，按组件配置将部分泛型和协议调用转到内嵌兼容库，并补充缺失的元数据缓存。报告沿用 `swift_pack_redirects` 统计这两类转接。此版本不启用 iOS 16 的额外参数包改写或 iOS 17 的类型解析钩子。
+
 ## iOS 16
 
-按 [上游系统定义](../Native/Official/ios16/system.h) 启用 Swift 参数包处理。0.6.8 的 iOS 16 组件直接导出 `swift_getGenericMetadata` 和 `swift_getWitnessTable`，应用可以保留原名并切换到内嵌兼容库。原生核心的 `encore_redirect_runtime` 仍处理其余符合条件的调用。报告中的 `swift_pack_redirects` 会统计从系统 Swift 核心库转接到内嵌兼容库的同名调用和改名调用。
+按 [上游系统定义](../Native/Official/ios16/system.h) 启用 Swift 参数包处理。0.6.12 的 iOS 16 组件直接导出 `swift_getGenericMetadata` 和 `swift_getWitnessTable`，应用可以保留原名并切换到内嵌兼容库。原生核心的 `encore_redirect_runtime` 仍处理其余符合条件的调用。报告中的 `swift_pack_redirects` 会统计从系统 Swift 核心库转接到内嵌兼容库的同名调用和改名调用。
 
 ## iOS 17.0 ～ 17.3
 
-按次版本选择兼容库，并使用上游定义的 `__swift59_hooks`。Encore-Lite 0.6.8 的四套 iOS 17 组件均导出了两代 Swift 类型查找入口。对普通 arm64 直接从系统 `libswiftCore.dylib` 导入的以下符号，工具只将提供方改为内嵌的 `EncoreApps16.dylib`。
+按次版本选择兼容库，并使用上游定义的 `__swift59_hooks`。Encore-Lite 0.6.12 的四套 iOS 17 组件均导出了两代 Swift 类型查找入口。对普通 arm64 直接从系统 `libswiftCore.dylib` 导入的以下符号，工具只将提供方改为内嵌的 `EncoreApps16.dylib`。
 
 - `swift_getTypeByMangledNameInContext` 和 `swift_getTypeByMangledNameInContext2`
 - `swift_getTypeByMangledNameInContextInMetadataState` 和 `swift_getTypeByMangledNameInContextInMetadataState2`

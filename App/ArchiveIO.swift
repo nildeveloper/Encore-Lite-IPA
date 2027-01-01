@@ -59,7 +59,7 @@ enum ArchiveIO {
         }
         if pickerCopy {
             var relationship = FileManager.URLRelationship.other
-            try? fm.getRelationship(&relationship, ofDirectoryAt: .temporaryDirectory, toItemAt: source)
+            try? fm.getRelationship(&relationship, ofDirectoryAt: fm.temporaryDirectory, toItemAt: source)
             if relationship == .contains {
                 try validate(source)
                 try fm.moveItem(at: source, to: target)

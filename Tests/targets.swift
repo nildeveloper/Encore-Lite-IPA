@@ -10,7 +10,8 @@ struct TargetTests {
     static let swiftUI = "/System/Library/Frameworks/SwiftUI.framework/SwiftUI"
 
     // Enough load commands to exercise both regular and version-specific provider selection.
-    static func fixture(ios16: Bool) -> Data {
+    static func fixture(key: String) -> Data {
+        let ios16 = key == "16"
         var data = Data(count: 4096)
         func put(_ offset: Int, _ value: UInt32) {
             var v = value.littleEndian
@@ -45,13 +46,14 @@ struct TargetTests {
             (swift, "_swift_getGenericMetadata"), (swift, "_swift_getWitnessTable"),
             (swift, "_swift_getTypeByMangledNameInContext2"), (swift, "_fixtureMissing"),
             (swift, "_fixtureInvalid#Name"), (span, "_$ss4SpanVMn"), (swiftUI, "_$s7SwiftUI3TabVMn"),
-            (ios16 ? libraries.last! : swift, ios16 ? "_$s10WorkoutKit0A4PlanVN" : "_swift_task_immediate")
+            key == "15" ? (swiftUI, "_$s7SwiftUI15NavigationStackVMn") :
+                (ios16 ? libraries.last! : swift, ios16 ? "_$s10WorkoutKit0A4PlanVN" : "_swift_task_immediate")
         ]
         put(2056, 32); put(2060, 128); put(2064, UInt32(imports.count)); put(2068, 1)
         for (i, entry) in imports.enumerated() {
             let (library, name) = entry
             let ordinal = libraries.firstIndex(of: library)! + 1
-            let weak = library == swiftUI ? 0x100 : 0
+            let weak = name == "_$s7SwiftUI3TabVMn" ? 0x100 : 0
             put(2080 + 4 * i, UInt32((i * 80) << 9 | weak | ordinal))
             string(2176 + 80 * i, name)
         }
@@ -154,12 +156,42 @@ struct TargetTests {
         print("Bundle metadata, extension handling, nested cleanup and disk space checks OK")
     }
 
+    static func localizationTest(_ app: URL, target: ExportTarget) throws {
+        let table: [String: Any] = [
+            "zh-Hans": ["Hello":"你好", "Items":["NSStringLocalizedFormatKey":"%#@items@"]],
+            "en": ["Hello":"New"], "LocProvenance": ["Test":"Skip"], "../escaped": ["Hello":"Skip"]
+        ]
+        let data = try PropertyListSerialization.data(fromPropertyList: table, format: .binary, options: 0)
+        try data.write(to: app.appendingPathComponent("Localizable.loctable"))
+        let existing = app.appendingPathComponent("en.lproj/Localizable.strings")
+        try fm.createDirectory(at: existing.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("Original".utf8).write(to: existing)
+        let (_, info) = try IPAJob.prepare(app, target: target)
+        let preserved = try Data(contentsOf: existing)
+        precondition(preserved == Data("Original".utf8))
+        precondition(!fm.fileExists(atPath: app.deletingLastPathComponent().appendingPathComponent("escaped.lproj").path))
+        let plain = app.appendingPathComponent("zh-Hans.lproj/Localizable.strings")
+        if target.key == "15" {
+            precondition(info["localized_files_added"] as? Int == 2)
+            let counted = app.appendingPathComponent("zh-Hans.lproj/Localizable.stringsdict")
+            let plural = NSDictionary(contentsOf: counted)?["Items"] as? [String: String]
+            precondition(plural?["NSStringLocalizedFormatKey"] == "%#@items@")
+            precondition(NSDictionary(contentsOf: plain)?["Hello"] as? String == "你好")
+        } else {
+            precondition(!fm.fileExists(atPath: plain.path))
+        }
+    }
+
     static func main() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try importTests()
         let manifest = try ComponentManifest.load()
         let invalid = root.appendingPathComponent("bad-components")
-        let testTarget = try ExportTarget(version: "17.3.1", device: "fixture", build: "fixture")
+        let legacy = manifest.componentKeys == ["15"]
+        let wrong: [String: Any] = ["available":true, "machine":"fixture", "build":"fixture",
+                                     "target":legacy ? "16.5.1" : "15.8.8"]
+        precondition((try? manifest.target(from: wrong)) == nil)
+        let testTarget = try ExportTarget(version: legacy ? "15.8.8" : "17.3.1", device: "fixture", build: "fixture")
         for (hash, size) in [("invalid", manifest.archiveSize),
                              (manifest.componentsHash, manifest.archiveSize - 1),
                              (manifest.componentsHash, manifest.archiveSize + 1)] {
@@ -175,8 +207,10 @@ struct TargetTests {
         let leaked = try fm.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".zip") }
         precondition(leaked.isEmpty)
         print("Invalid component hashes and sizes rejected, temporary archives removed")
-        for (version, key) in [("16.0","16"), ("16.7.12","16"), ("17.0.3","17.0"),
-                               ("17.1.2","17.1"), ("17.2","17.2"), ("17.3.1","17.3")] {
+        let versions = legacy ? [("15.0","15"), ("15.3.1","15"), ("15.6","15"), ("15.8.8","15")] :
+            [("16.0","16"), ("16.5.1","16"), ("16.7.12","16"), ("17.0.3","17.0"),
+             ("17.1.2","17.1"), ("17.2","17.2"), ("17.3.1","17.3")]
+        for (version, key) in versions {
             let probe: [String: Any] = ["available":true, "machine":"test-device", "build":"test-build", "target":version]
             let target = try manifest.target(from: probe)
             precondition(target.key == key && target.version == version)
@@ -189,15 +223,15 @@ struct TargetTests {
             precondition(leftovers.isEmpty)
             let unpacked = try fm.contentsOfDirectory(atPath: folder.path)
             precondition(unpacked == [key])
-            if key == "16" { unsetenv("TEST_IOS17") } else { setenv("TEST_IOS17", "1", 1) }
+            if key.hasPrefix("17.") { setenv("TEST_IOS17", "1", 1) } else { unsetenv("TEST_IOS17") }
             let info: [String: Any] = ["CFBundleIdentifier":"local.fixture", "CFBundleExecutable":"Test",
                                        "MinimumOSVersion":"18.0"]
             let data = try PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0)
             try data.write(to: app.appendingPathComponent("Info.plist"))
-            _ = try IPAJob.prepare(app, target: target)
+            try localizationTest(app, target: target)
             let updated = try IPAJob.readInfo(app)
             precondition(updated["MinimumOSVersion"] as? String == version.split(separator: ".").prefix(2).joined(separator: "."))
-            try fixture(ios16: key == "16").write(to: app.appendingPathComponent("Test"))
+            try fixture(key: key).write(to: app.appendingPathComponent("Test"))
             let output = job.appendingPathComponent("result.ipa")
             let details = ELBridge.process(app.path, executable: "Test", assets: folder.appendingPathComponent(key).path,
                                            version: target.code, output: output.path) { _,_ in }
@@ -220,7 +254,8 @@ struct TargetTests {
                     $0["was_weak"] as? Bool == weak && $0["weak"] as? Bool == weak
                 })
             }
-            let newSymbol = key == "16" ? "_$s10WorkoutKit0A4PlanVN" : "_swift_task_immediate"
+            let newSymbol = key == "15" ? "_$s7SwiftUI15NavigationStackVMn" :
+                (key == "16" ? "_$s10WorkoutKit0A4PlanVN" : "_swift_task_immediate")
             precondition(changes.contains {
                 $0["source_symbol"] as? String == newSymbol &&
                 ($0["provider"] as? String)?.hasSuffix("/e/EncoreApps16.dylib") == true &&
@@ -230,8 +265,9 @@ struct TargetTests {
             precondition((newer["Test"] != nil) == (target.code < 0x110200))
             let lookups = details["swift_type_lookups"] as! [String:Any]
             let routes = details["swift_pack_redirects"] as! Int
-            if key == "16" {
-                precondition(names.isSuperset(of: ["EncoreUIKit16.dylib", "libswiftObservation.dylib",
+            if key == "16" || key == "15" {
+                precondition(names.contains("EncoreUIKit16.dylib") == (key == "16"))
+                precondition(names.isSuperset(of: ["libswiftObservation.dylib",
                     "libswiftSynchronization.dylib", "ContactProvider", "ImagePlayground"]))
                 precondition(routes == 2)
                 for symbol in ["_swift_getGenericMetadata", "_swift_getWitnessTable"] {
@@ -249,7 +285,7 @@ struct TargetTests {
                     $0["symbol"] as? String == "_swift_getTypeByMangledNameInContext2"
                 })
             }
-            if version == "16.0" {
+            if version == "16.0" || version == "15.0" {
                 let invalid = job.appendingPathComponent("invalid.ipa")
                 func reject(_ code: UInt32, _ reason: String) {
                     let error = ELBridge.process(app.path, executable: "Test", assets: folder.appendingPathComponent(key).path,
@@ -263,7 +299,7 @@ struct TargetTests {
             }
             print("iOS \(version) -> \(key), \(names.count) embedded files, ZIP verified")
         }
-        for invalid in ["15.0", "15.8", "17.4", "18.0", "26.1", "17.3.1.2", "17..1", "16", "16.+1", "17.0000", "16.256"] {
+        for invalid in ["14.8", "15.9", "17.4", "18.0", "26.1", "17.3.1.2", "17..1", "16", "16.+1", "17.0000", "16.256"] {
             precondition((try? ExportTarget(version: invalid, device: "a", build: "b")) == nil)
         }
         let failed: [String: Any] = ["available":false, "machine":"test-device", "build":"test-build",

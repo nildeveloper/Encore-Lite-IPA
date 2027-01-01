@@ -132,6 +132,19 @@ void checkProviders() {
 }
 
 void checkMetadata() {
+    // Preserve header bytes if there is too little removable metadata.
+    Bytes header(256);
+    put(header, 0, 0xfeedfacfu); put(header, 4, 0x0100000cu); put(header, 12, 2u);
+    put(header, 16, 2u); put(header, 20, 40u);
+    put(header, 32, 0x2au); put(header, 36, 16u); // LC_SOURCE_VERSION
+    put(header, 48, 0x32u); put(header, 52, 24u); // LC_BUILD_VERSION
+    put(header, 56, 2u); put(header, 60, 0x100000u);
+    assert(encore_shorten_header(header, 17) == header);
+    assert(encore_shorten_header(header, 0) == header);
+    auto smaller = encore_shorten_header(header, 16);
+    assert(smaller.size() == header.size() && encore_header_size(smaller, {}) == 56);
+    assert(smaller[16] == 1 && !memcmp(smaller.data() + 32, header.data() + 48, 24));
+
     Bytes fields(256);
     put(fields, 0, 0xfeedfacfu); put(fields, 4, 0x0100000cu); put(fields, 12, 6u);
     put(fields, 16, 1u); put(fields, 20, 152u);

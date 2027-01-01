@@ -4,7 +4,14 @@
 
 本项目参考并复用了 [Encore-Lite](https://github.com/px86-dev/Encore-Lite) 的核心代码，主要沿用 `makeStandalone` 的独立导出流程。原项目提供从已安装应用导出 IPA 的能力。这里将输入改为本地文件，让未越狱设备也能直接完成处理。项目由社区独立维护。
 
-[0.1.3 更新日志](CHANGELOG.md) · 更新 IPA 文件选择器，支持从「文件」分享导入，兼容组件沿用 Encore-Lite 0.6.8。
+[0.1.3 Beta 2 更新日志](CHANGELOG.md) · 同步 Encore-Lite 0.6.12，新增 iOS 15 专用版，调整工具签名以排查 TrollStore 下选取 IPA 无响应的问题。
+
+| 设备系统 | [Beta 2 下载](https://github.com/nildeveloper/Encore-Lite-IPA/releases/tag/v0.1.3-beta.2) |
+| --- | --- |
+| iOS 16.x、17.0～17.3.x | `Encore-Lite-IPA-0.1.3.ipa` |
+| iOS 15.0～15.8.x | `Encore-Lite-IPA-0.1.3-iOS15.ipa` |
+
+两个包使用同一应用标识，只装对应系统的一份。iOS 15 和 TrollStore 导入均待真机验证。
 
 ## 使用方法
 
@@ -19,9 +26,10 @@
 
 | 目标系统 | 组件选择 |
 | --- | --- |
+| iOS 15.0 ～ 15.8.x | 专用版共用一套组件，按需补充旧版多语言文件 |
 | iOS 16.x | 共用 iOS 16 组件，按需加入 Swift 和 UIKit 兼容库 |
 | iOS 17.0.x ～ 17.3.x | 按次版本分别使用 17.0、17.1、17.2、17.3 组件 |
-| 其他版本 | 不支持独立导出。上游的 iOS 15 组件仅供插件使用 |
+| 其他版本 | 不支持独立导出 |
 
 工具以运行它的设备为目标，自动查询本机系统共享缓存，不限制机型。自检失败时会显示原因并暂停导出，可以点 **重新检测本机系统** 重试。
 
@@ -38,18 +46,18 @@
 
 ## 构建和发布
 
-无需配置签名证书即可在 GitHub Actions 中构建。打开 **Actions → Build Encore IPA → Run workflow**，构建通过后下载 `encore-ipa` 产物。在 GitHub 发布对应版本的 Release 后，工作流会将 IPA 和 SHA-256 校验文件附到该 Release。详见 [发布说明](docs/development.md#github-release)。
+无需配置签名证书即可在 GitHub Actions 中构建。打开 **Actions → Build Encore IPA → Run workflow**，构建通过后下载 `encore-ipa-standard` 或 `encore-ipa-ios15` 产物。在 GitHub 发布对应版本的 Release 后，工作流会将 IPA 和 SHA-256 校验文件附到该 Release。详见 [发布说明](docs/development.md#github-release)。
 
 ### 本地构建
 
-工具版本为 `0.1.3`，最低部署版本为 iOS 16.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.6.8_iphoneos-arm64.deb) 获取 Encore-Lite 0.6.8 的 `iphoneos-arm64` 软件包。
+工具版本为 `0.1.3`，常规版最低部署版本为 iOS 16.0，iOS 15 专用版为 15.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.6.12_iphoneos-arm64.deb) 获取 Encore-Lite 0.6.12 的 `iphoneos-arm64` 软件包。
 
 ```bash
-python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.6.8-official.deb
+python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.6.12-official.deb
 make package
 ```
 
-产物位于 `packages/local.encorelite.ipa_0.1.3.ipa`。日常改动直接运行 `make package` 即可。更多信息见 [开发与验证](docs/development.md) 和 [Swift 运行时兼容说明](docs/runtime-compatibility.md)。
+构建 iOS 15 专用版时，给第一条命令加上 `--variant ios15`，然后运行 `make clean package`。两次 Theos 构建都输出到 `packages/local.encorelite.ipa_0.1.3.ipa`，切换前请另存。日常改动直接运行 `make package` 即可。更多信息见 [开发与验证](docs/development.md) 和 [Swift 运行时兼容说明](docs/runtime-compatibility.md)。
 
 ## 许可与致谢
 
