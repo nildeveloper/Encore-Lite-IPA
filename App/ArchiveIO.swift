@@ -44,33 +44,20 @@ enum ArchiveIO {
         guard remaining == 0 else { throw JobError("兼容组件解压不完整") }
     }
 
-    // Only a picker-owned copy in our temporary directory can be relocated.
-    // An open-in-place URL always goes through coordinated reading.
-    static func stageInput(_ source: URL, pickerCopy: Bool, to target: URL) throws {
-        func validate(_ url: URL) throws {
-            let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-            guard info.isRegularFile == true, info.isSymbolicLink != true else {
-                throw JobError("请选择本地文件或已下载的云端文件。")
-            }
-        }
+    // Picker and share URLs are borrowed. Always copy, even from a temporary directory.
+    static func stageInput(_ source: URL, to target: URL) throws {
         // Coordination can resolve links. Check the incoming path as well as the delivered file.
         if (try? source.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true {
             throw JobError("请选择 IPA 原文件，不支持符号链接。")
-        }
-        if pickerCopy {
-            var relationship = FileManager.URLRelationship.other
-            try? fm.getRelationship(&relationship, ofDirectoryAt: fm.temporaryDirectory, toItemAt: source)
-            if relationship == .contains {
-                try validate(source)
-                try fm.moveItem(at: source, to: target)
-                return
-            }
         }
         var coordinationError: NSError?
         var result: Result<Void, Error>?
         NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &coordinationError) { url in
             result = Result {
-                try validate(url)
+                let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                guard info.isRegularFile == true, info.isSymbolicLink != true else {
+                    throw JobError("请选择本地文件或已下载的云端文件。")
+                }
                 try fm.copyItem(at: url, to: target)
             }
         }

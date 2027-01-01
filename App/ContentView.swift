@@ -2,14 +2,13 @@ import SwiftUI
 import UIKit
 
 private struct ImportPicker: UIViewControllerRepresentable {
-    let mode: IPAPickerMode
     let onPick: (URL?) -> Void
     let onCancel: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: mode.contentTypes, asCopy: mode.asCopy)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: ImportedIPA.pickerTypes, asCopy: false)
         picker.allowsMultipleSelection = false
         picker.delegate = context.coordinator
         return picker
@@ -49,7 +48,7 @@ private struct ShareFile: UIViewControllerRepresentable, Identifiable {
 
 struct ContentView: View {
     @StateObject private var model = ExportModel()
-    @State private var pickerMode: IPAPickerMode?
+    @State private var showingPicker = false
     @State private var saving = false
     @State private var sharing: ShareFile?
     @State private var confirmClean = false
@@ -93,28 +92,15 @@ struct ContentView: View {
                     Text(model.supportText)
                 }
                 Section {
-                    if model.folderFiles.isEmpty {
-                        fileSelection
-                    } else {
-                        Button("关闭文件夹") { model.closeFolder() }
-                        ForEach(model.folderFiles, id: \.self) { file in
-                            Button { model.importIPA(file) } label: {
-                                Label(file.lastPathComponent, systemImage: "doc").lineLimit(2)
-                            }
-                        }
-                    }
+                    fileSelection
                     if let problem = model.importError {
                         Label(problem, systemImage: "exclamationmark.triangle")
                             .font(.footnote).foregroundStyle(.orange)
                     }
                 } header: {
-                    Text(model.folderFiles.isEmpty ? "输入文件" : "选择文件夹中的 IPA")
+                    Text("输入文件")
                 } footer: {
-                    if model.folderFiles.isEmpty {
-                        Text("IPA 灰色不可选时，请选取所在文件夹，或在「文件」中长按 IPA，选择「分享」→「Encore IPA」。只处理你有权修改的未加密 IPA，保留原文件。")
-                    } else {
-                        Text("只显示当前文件夹中的 IPA。导入完成或关闭列表后会释放文件夹访问权限。")
-                    }
+                    Text("也可在「文件」中长按 IPA，选择「分享」→「Encore IPA」。只处理你有权修改的未加密 IPA，保留原文件。")
                 }
 
                 if model.busy {
@@ -160,17 +146,17 @@ struct ContentView: View {
                         .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 7)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.input == nil || model.busy || model.target == nil || !model.folderFiles.isEmpty)
+                .disabled(model.input == nil || model.busy || model.target == nil)
                 .padding().background(.bar)
             }
-            .sheet(item: $pickerMode) { mode in
-                ImportPicker(mode: mode, onPick: { url in
-                    model.importIPA(url, mode: mode)
-                    pickerMode = nil
-                }, onCancel: { pickerMode = nil })
+            .sheet(isPresented: $showingPicker) {
+                ImportPicker(onPick: { url in
+                    model.importIPA(url)
+                    showingPicker = false
+                }, onCancel: { showingPicker = false })
             }
             .onOpenURL { url in
-                pickerMode = nil
+                showingPicker = false
                 model.importIPA(url)
             }
             .sheet(isPresented: $saving) {
@@ -212,9 +198,8 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder
     private var fileSelection: some View {
-        Button { pickerMode = .open } label: {
+        Button { showingPicker = true } label: {
             HStack {
                 Image(systemName: "doc.badge.plus")
                 if let input = model.input {
@@ -229,12 +214,6 @@ struct ContentView: View {
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
             }
-        }
-        Button { pickerMode = .folder } label: {
-            Label("从文件夹选取 IPA", systemImage: "folder")
-        }
-        Button { pickerMode = .copy } label: {
-            Label("使用系统副本导入", systemImage: "doc.on.doc")
         }
     }
 }

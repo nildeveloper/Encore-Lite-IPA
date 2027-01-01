@@ -1,60 +1,6 @@
 import Foundation
 import UniformTypeIdentifiers
 
-enum IPAPickerMode: String, Identifiable {
-    case open, copy, folder
-    var id: String { rawValue }
-    var asCopy: Bool { self == .copy }
-
-    var contentTypes: [UTType] {
-        if self == .folder { return [.folder] }
-        // Files and installed IPA handlers may disagree about the preferred type.
-        // Accept ordinary items too. Validate the actual filename after handoff.
-        var types: [UTType] = [.item, .data]
-        for type in UTType.types(tag: "ipa", tagClass: .filenameExtension, conformingTo: nil)
-            where !types.contains(type) {
-            types.append(type)
-        }
-        return types
-    }
-}
-
-// Keep the user's folder grant only while choosing and copying a single file.
-final class IPAFolder {
-    private let directory: URL
-    private let scoped: Bool
-
-    init(_ directory: URL) {
-        self.directory = directory
-        scoped = directory.startAccessingSecurityScopedResource()
-    }
-
-    deinit {
-        if scoped { directory.stopAccessingSecurityScopedResource() }
-    }
-
-    func files() throws -> [URL] {
-        guard directory.isFileURL else { throw JobError("请选择本地文件夹。") }
-        var error: NSError?
-        var result: Result<[URL], Error>?
-        NSFileCoordinator().coordinate(readingItemAt: directory, options: [], error: &error) { folder in
-            result = Result {
-                let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
-                let items = try ArchiveIO.fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys),
-                                                               options: [.skipsHiddenFiles])
-                return items.filter { item in
-                    guard ImportedIPA.acceptsName(item), let values = try? item.resourceValues(forKeys: keys)
-                    else { return false }
-                    return values.isRegularFile == true && values.isSymbolicLink == false
-                }.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-            }
-        }
-        if let error { throw error }
-        guard let result else { throw JobError("无法读取所选文件夹。") }
-        return try result.get()
-    }
-}
-
 struct ExportTarget {
     let version, device, build, key: String
     let code: UInt32
@@ -125,18 +71,28 @@ struct ImportedIPA {
     let url: URL
     let bytes: Int64
 
-    static func acceptsName(_ source: URL) -> Bool {
-        source.isFileURL && source.pathExtension.lowercased() == "ipa" && ArchiveIO.safeName(source.lastPathComponent)
+    static var pickerTypes: [UTType] {
+        // Files and installed IPA handlers may disagree about the preferred type.
+        // Accept ordinary items too. Validate the actual filename after handoff.
+        var types: [UTType] = [.item, .data]
+        for type in UTType.types(tag: "ipa", tagClass: .filenameExtension, conformingTo: nil)
+            where !types.contains(type) {
+            types.append(type)
+        }
+        return types
     }
 
-    init(source: URL, pickerCopy: Bool) throws {
-        guard Self.acceptsName(source) else { throw JobError("请选择扩展名为 .ipa 的文件。") }
+    init(source: URL) throws {
+        guard source.isFileURL, source.pathExtension.lowercased() == "ipa",
+              ArchiveIO.safeName(source.lastPathComponent) else {
+            throw JobError("请选择扩展名为 .ipa 的文件。")
+        }
         let fm = ArchiveIO.fm
         let folder = IPAJob.scratch.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let file = folder.appendingPathComponent(source.lastPathComponent, isDirectory: false)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         do {
-            try ArchiveIO.stageInput(source, pickerCopy: pickerCopy, to: file)
+            try ArchiveIO.stageInput(source, to: file)
             let metadata = try file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
             guard metadata.isRegularFile == true, metadata.isSymbolicLink != true,
                   let size = metadata.fileSize, size > 0 else { throw JobError("文件为空或无法读取，请重新选择。") }

@@ -26,15 +26,13 @@ make package
 
 ## IPA 导入验证
 
-文件选择器接受 `UTType.item`、`UTType.data` 和系统为 `.ipa` 注册的所有类型，导入时核对扩展名、普通文件属性、非空及符号链接。默认就地打开，与分享入口共用读取逻辑。在回调时申请访问，通过 `NSFileCoordinator` 读取并复制，完成后释放访问权限。「使用系统副本导入」使用同样的过滤范围，只有系统交付的临时目录副本才会直接移入任务目录。
+文件选择器接受 `UTType.item`、`UTType.data` 和系统为 `.ipa` 注册的所有类型，导入时核对扩展名、普通文件属性、非空及符号链接。选择器就地打开文件，与分享入口共用读取逻辑。在回调时申请访问，通过 `NSFileCoordinator` 读取并复制到临时目录，完成后释放访问权限。导出从已导入副本读取，替换成功或清理缓存时移除旧副本。
 
-「从文件夹选取 IPA」只请求 `.folder`。文件夹授权覆盖目录读取、用户选取和复制期间。只列出当前目录下扩展名匹配的可见普通文件，排除子目录和符号链接。关闭列表或导入结束后释放访问权限，不持久化目录授权。导出从已导入副本读取，替换成功或清理缓存时移除旧副本。
-
-`App/Info.plist` 供 Xcode 合并文稿类型配置，Theos 和发布工作流使用 `Tools/Theos/Resources/Info.plist`。`Tests/check_project.py` 核对两者的 IPA 类型和打开方式。`Tests/check_targets.py` 验证临时副本、共享文件、同名替换、错误输入和清理。
+`App/Info.plist` 供 Xcode 合并文稿类型配置，Theos 和发布工作流使用 `Tools/Theos/Resources/Info.plist`。`Tests/check_project.py` 核对两者的 IPA 类型和打开方式。`Tests/check_targets.py` 验证选择器类型、原文件保留、同名替换、错误输入和清理。
 
 [签名脚本](../Tools/sign_app.py) 仅对工具自身的临时签名写入明确的应用标识和团队标识。TrollStore 在缺少签名权限信息时可能采用[通配标识](https://github.com/opa334/TrollStore/blob/88424f683b2a08f34a3f88985f790f97d84ce1df/RootHelper/main.m#L630-L646)。[类似案例](https://github.com/serika12345/librepaint/issues/139#issuecomment-8128024221)提示这可能影响文件交接。Xcode 使用开发者自己的签名，重新签名时应使用与新团队及包名一致的应用标识。
 
-在真机上用相同安装方式分别试选工具自身的 IPA 和一个较大的未加密 IPA。分别测试默认打开、系统副本和文件夹入口。核对文件是否置灰、选择器能否退出、文件名和大小是否正确、取消重选是否保留原选择。再从「文件」分享打开，分别验证应用未启动和已打开两种状态，最后确认导出结果和原文件。
+在真机上用相同安装方式分别试选工具自身的 IPA 和一个较大的未加密 IPA。核对文件是否置灰、选择器能否退出、文件名和大小是否正确、取消重选是否保留原选择。再从「文件」分享打开，分别验证应用未启动和已打开两种状态，最后确认导出结果和原文件。
 
 ## GitHub Release
 
