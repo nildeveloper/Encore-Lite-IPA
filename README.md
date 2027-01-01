@@ -6,12 +6,12 @@
 
 [更新日志](CHANGELOG.md) · 应用内统一使用「从文件选择 IPA」，也支持从系统「文件」分享导入。兼容组件沿用 Encore-Lite 0.6.12。
 
-| 设备系统 | [Beta 3 下载](https://github.com/nildeveloper/Encore-Lite-IPA/releases/tag/v0.1.3-beta.3) |
+| 设备系统 | [0.1.3 正式版下载](https://github.com/nildeveloper/Encore-Lite-IPA/releases/tag/v0.1.3) |
 | --- | --- |
-| iOS 16.x、17.0～17.3.x | `Encore-Lite-IPA-0.1.3.ipa` |
-| iOS 15.0～15.8.x | `Encore-Lite-IPA-0.1.3-iOS15.ipa` |
+| iOS 16.x、17.0～17.3.x | [Encore-Lite-IPA-0.1.3.ipa](https://github.com/nildeveloper/Encore-Lite-IPA/releases/download/v0.1.3/Encore-Lite-IPA-0.1.3.ipa) |
+| iOS 15.0～15.8.x | [Encore-Lite-IPA-0.1.3-iOS15.ipa](https://github.com/nildeveloper/Encore-Lite-IPA/releases/download/v0.1.3/Encore-Lite-IPA-0.1.3-iOS15.ipa) |
 
-两个包使用同一应用标识，只装对应系统的一份。已有 TrollStore 用户确认 Beta 3 的「从文件选择 IPA」可以正常导入。iOS 15 仍待真机验证。
+两个包使用同一应用标识，只装对应系统的一份。正式版沿用 Beta 3 中经 TrollStore 用户验证的文件选取方式。iOS 15 仍待真机验证。
 
 ## 使用方法
 
@@ -20,7 +20,7 @@
 3. 点 **从文件选择 IPA**，选取你有权修改的未加密原始 IPA。选择器也会显示其他格式，工具只接收扩展名为 `.ipa` 的文件。看到文件名和「已导入」后，确认目标版本，点 **处理并导出**，保持应用在前台。
 4. 点 **将 IPA 和报告存入文件**。例如在 iOS 17.3.1 上处理 `Demo.ipa`，会得到 `Demo-Encore-17.3.1.ipa` 和同名的 `.report.json`。
 
-也可在「文件」中长按 IPA，选择 **分享 → Encore IPA**。导入时工具会保留一份临时副本。取消或导入失败时，上一次成功导入的文件仍可继续使用。清理处理缓存会移除副本和未另存的结果。工具不会安装或运行目标应用。**导出后的 IPA 需要另行签名才能安装**，签名和运行环境也会影响实际启动结果。
+也可在「文件」中长按 IPA，选择 **分享 → Encore IPA**。导入时工具会保留一份临时副本。取消或导入失败时，上一次成功导入的文件仍可继续使用。工具不会安装或运行目标应用。**导出后的 IPA 需要另行签名才能安装**，签名和运行环境也会影响实际启动结果。
 
 ## 支持范围
 
@@ -42,7 +42,7 @@
 - 找不到库或符号时，先看报告里的 `required_loads_outside_cache` 和 `strong_unresolved`。
 - 若崩溃日志提示非法指令（`EXC_BAD_INSTRUCTION`），查看报告中 `instructions` 对应文件的 `left` 计数。
 - 启动闪退时，请保留同一次导出的报告和相应的崩溃日志。对外分享前检查文件名、应用标识及设备信息，按需脱敏。
-- **清理处理缓存** 会删除工具内未另存的结果和临时文件。成功后显示「处理缓存已清理」。原始 IPA 和另存到「文件」的副本不受影响。
+- 首页列表末尾的 **清理缓存**会在确认后删除工具内未另存的结果和临时文件。成功后显示「处理缓存已清理」。原始 IPA 和另存到「文件」的副本不受影响。
 
 ## 构建和发布
 

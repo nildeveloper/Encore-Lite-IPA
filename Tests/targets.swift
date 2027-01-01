@@ -61,6 +61,22 @@ struct TargetTests {
         return data
     }
 
+    static func progressTests() {
+        let id = UUID()
+        var activity = JobActivity.exporting(id, "核对", 0.5)
+        activity.updateExport(UUID(), "旧任务", 1)
+        activity.updateExport(id, "过期进度", 0.1)
+        activity.updateExport(id, "无效进度", .nan)
+        precondition(activity == .exporting(id, "核对", 0.5))
+        activity.updateExport(id, "完成", 1.1)
+        precondition(activity == .exporting(id, "完成", 1))
+        for state in [JobActivity.idle, .importing, .cleaning] {
+            activity = state
+            activity.updateExport(id, "延迟回调", 1)
+            precondition(activity == state)
+        }
+    }
+
     static func importTests() throws {
         let types = ImportedIPA.pickerTypes
         precondition(types.contains(.item) && types.contains(.data))
@@ -108,7 +124,9 @@ struct TargetTests {
         precondition(next.url != source && next.url != first.url)
         let unchanged = try Data(contentsOf: first.url)
         precondition(unchanged == original)
+        precondition(first.isAvailable && next.isAvailable)
         first.discard()
+        precondition(!first.isAvailable && next.isAvailable)
         let selected = try Data(contentsOf: next.url)
         precondition(selected == replacement && !fm.fileExists(atPath: first.url.path))
         next.discard()
@@ -194,6 +212,7 @@ struct TargetTests {
 
     static func main() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        progressTests()
         try importTests()
         let manifest = try ComponentManifest.load()
         let invalid = root.appendingPathComponent("bad-components")
@@ -247,6 +266,7 @@ struct TargetTests {
                                            version: target.code, output: output.path) { _,_ in }
             if let message = details["error"] as? String { throw JobError(message) }
             try ArchiveIO.verify(output, app: app)
+            precondition(details["requires_review"] is Bool)
             let names = Set(try fm.contentsOfDirectory(atPath: app.appendingPathComponent("Frameworks/e").path))
             precondition(details["component_key"] as? String == key && names.contains("EncoreApps16.dylib"))
             precondition(Set(details["embedded_libraries"] as! [String]) == names)
@@ -306,6 +326,18 @@ struct TargetTests {
                 setenv("TEST_MISSING_EXPORT", "1", 1)
                 reject(target.code, "导出表自检未通过")
                 unsetenv("TEST_MISSING_EXPORT")
+                // The ZIP is intact, but its file length no longer matches the staged application.
+                try Data([0]).write(to: app.appendingPathComponent("Info.plist"))
+                do {
+                    try ArchiveIO.verify(output, app: app)
+                    preconditionFailure("A size mismatch must invalidate the export")
+                } catch let error as JobError { precondition(error.message.contains("Info.plist")) }
+                let report = job.appendingPathComponent("result.json")
+                try Data("{}".utf8).write(to: report)
+                let result = IPAResult(ipa: output, report: report, summary: "", needsReview: false)
+                precondition(result.isAvailable)
+                try fm.removeItem(at: report)
+                precondition(!result.isAvailable)
             }
             print("iOS \(version) -> \(key), \(names.count) embedded files, ZIP verified")
         }

@@ -82,6 +82,17 @@ enum ArchiveIO {
         }
     }
 
+    private static func readChecked(_ entry: Entry, from zip: Archive, consume: (Data) throws -> Void) throws {
+        var remaining = entry.uncompressedSize
+        let crc = try zip.extract(entry, bufferSize: 128 * 1024) { data in
+            let count = UInt64(data.count)
+            guard count <= remaining else { throw JobError("文件长度不符 \(entry.path)") }
+            try consume(data)
+            remaining -= count
+        }
+        guard remaining == 0, crc == entry.checksum else { throw JobError("文件校验失败 \(entry.path)") }
+    }
+
     // Reject links and case/Unicode aliases. Nothing is extracted outside the fresh job directory.
     static func unpack(_ file: URL, into root: URL, prefix: String) throws {
         let zip = try Archive(url: file, accessMode: .read)
@@ -123,14 +134,7 @@ enum ArchiveIO {
             }
             let handle = try FileHandle(forWritingTo: target)
             defer { try? handle.close() }
-            var written: UInt64 = 0
-            let crc = try zip.extract(entry, bufferSize: 128 * 1024) { data in
-                let count = UInt64(data.count)
-                guard count <= size - written else { throw JobError("文件长度不符 \(name)") }
-                try handle.write(contentsOf: data)
-                written += count
-            }
-            guard written == size, crc == entry.checksum else { throw JobError("文件校验失败 \(name)") }
+            try readChecked(entry, from: zip) { try handle.write(contentsOf: $0) }
             let mode = (entry.fileAttributes[.posixPermissions] as? NSNumber)?.intValue ?? 0
             try fm.setAttributes([.posixPermissions: mode & 0o111 == 0 ? 0o644 : 0o755], ofItemAtPath: target.path)
         }
@@ -138,21 +142,24 @@ enum ArchiveIO {
     }
 
     static func verify(_ ipa: URL, app: URL) throws {
-        // Match the entire staging file list and independently check the output ZIP's contents.
+        // A truncated file can still have a valid ZIP checksum. Compare the staged sizes too.
         let prefix = "Payload/" + app.lastPathComponent + "/"
-        let expected = try fm.subpathsOfDirectory(atPath: app.path).filter {
-            var isDir: ObjCBool = false
-            return fm.fileExists(atPath: app.appendingPathComponent($0).path, isDirectory: &isDir) && !isDir.boolValue
+        var pending = [String: UInt64]()
+        for name in try fm.subpathsOfDirectory(atPath: app.path) {
+            let attributes = try fm.attributesOfItem(atPath: app.appendingPathComponent(name).path)
+            let type = attributes[.type] as? FileAttributeType
+            if type == .typeDirectory { continue }
+            guard type == .typeRegular, let size = attributes[.size] as? NSNumber else {
+                throw JobError("无法核对文件 \(name)")
+            }
+            pending[prefix + name] = size.uint64Value
         }
-        var pending = Set(expected.map { prefix + $0 })
         let zip = try Archive(url: ipa, accessMode: .read)
         for entry in zip where entry.type != .directory {
-            guard entry.type == .file, pending.remove(entry.path) != nil else { throw JobError("输出包文件清单不一致") }
-            var size: UInt64 = 0
-            let crc = try zip.extract(entry, bufferSize: 128 * 1024) { size += UInt64($0.count) }
-            guard crc == entry.checksum, size == entry.uncompressedSize else {
-                throw JobError("输出校验失败 \(entry.path)")
+            guard entry.type == .file, pending.removeValue(forKey: entry.path) == entry.uncompressedSize else {
+                throw JobError("输出包文件清单或大小不一致 \(entry.path)")
             }
+            try readChecked(entry, from: zip) { _ in }
         }
         guard pending.isEmpty else { throw JobError("输出缺少 \(pending.count) 个文件") }
     }

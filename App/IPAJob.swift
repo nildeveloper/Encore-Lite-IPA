@@ -70,6 +70,7 @@ struct ComponentManifest: Decodable {
 struct ImportedIPA {
     let url: URL
     let bytes: Int64
+    var isAvailable: Bool { ArchiveIO.fm.isReadableFile(atPath: url.path) }
 
     static var pickerTypes: [UTType] {
         // Files and installed IPA handlers may disagree about the preferred type.
@@ -113,10 +114,27 @@ struct IPAResult {
     let ipa: URL
     let report: URL
     let summary: String
+    let needsReview: Bool
+    var files: [URL] { [ipa, report] }
+    var isAvailable: Bool { files.allSatisfy { ArchiveIO.fm.isReadableFile(atPath: $0.path) } }
+}
+
+enum JobActivity: Equatable {
+    case idle, importing, cleaning
+    case exporting(UUID, String, Double)
+
+    // A queued update must not replace another job's status or move progress backwards.
+    mutating func updateExport(_ id: UUID, _ step: String, _ fraction: Double) {
+        guard case let .exporting(current, _, previous) = self, current == id,
+              fraction.isFinite, fraction >= previous else { return }
+        self = .exporting(id, step, min(1, fraction))
+    }
 }
 
 enum IPAJob {
     typealias Progress = (String, Double) -> Void
+    static let toolVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    static let toolBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
     static let scratch = fm.temporaryDirectory.appendingPathComponent("EncoreJobs", isDirectory: true)
     static let results = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("EncoreExports", isDirectory: true)
@@ -200,6 +218,7 @@ enum IPAJob {
     }
 
     static func run(_ input: ImportedIPA, progress: @escaping Progress) throws -> IPAResult {
+        guard input.isAvailable else { throw JobError("导入缓存已失效，请重新选择 IPA。") }
         let manifest = try ComponentManifest.load()
         let id = UUID().uuidString
         let work = scratch.appendingPathComponent(id, isDirectory: true)
@@ -220,7 +239,6 @@ enum IPAJob {
         let assets = folder.appendingPathComponent(selected.key)
         let source = input.url
         progress("校验输入文件", 0.10)
-        guard fm.isReadableFile(atPath: source.path) else { throw JobError("导入缓存已失效，请重新选择 IPA。") }
         let inputHash = try ArchiveIO.sha256(source)
         let root = work.appendingPathComponent("Unpacked")
         progress("解压并检查应用目录", 0.17)
@@ -241,6 +259,7 @@ enum IPAJob {
         if let failure = details["error"] as? String { throw JobError(failure) }
         progress("核对输出文件及 CRC", 0.88)
         try ArchiveIO.verify(ipa, app: app)
+        progress("计算文件摘要并写入报告", 0.96)
         details["input"] = source.lastPathComponent
         details["input_sha256"] = inputHash
         details["output_sha256"] = try ArchiveIO.sha256(ipa)
@@ -248,16 +267,18 @@ enum IPAJob {
         details["build"] = selected.build
         details["device"] = selected.device
         details["package_version"] = manifest.packageVersion
-        details["tool_version"] = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        details["tool_version"] = toolVersion
+        details["tool_build"] = toolBuild
         details["reference"] = "device"
         details["probe"] = probe
         details["application"] = info
         details["signing"] = "requires_resigning"
-        details["verification"] = "file list and CRC, no launch or signature validation"
+        details["verification"] = "file list, sizes and CRC, no launch or signature validation"
         let json = try JSONSerialization.data(withJSONObject: details, options: [.prettyPrinted, .sortedKeys])
         try json.write(to: report, options: .atomic)
         completed = true
         progress("导出完成", 1)
-        return IPAResult(ipa: ipa, report: report, summary: details["summary"] as? String ?? "")
+        return IPAResult(ipa: ipa, report: report, summary: details["summary"] as? String ?? "",
+                         needsReview: details["requires_review"] as? Bool ?? true)
     }
 }

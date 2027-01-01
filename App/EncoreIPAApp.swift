@@ -2,47 +2,61 @@ import SwiftUI
 import UIKit
 
 @main
+@MainActor
 struct EncoreIPAApp: App {
     var body: some Scene {
         WindowGroup { ContentView() }
     }
 }
 
-@MainActor
-final class ExportModel: ObservableObject {
-    @Published private(set) var input: ImportedIPA?
-    @Published private(set) var importing = false
-    @Published private(set) var importError: String?
-    @Published var result: IPAResult?
-    @Published var target: ExportTarget?
-    @Published var systemTitle = "正在识别系统"
-    @Published var systemDetail = ""
-    @Published var supportText = "自动读取本机系统符号。"
-    @Published var deviceStatus = "尚未检测"
-    @Published var busy = false
-    @Published var step = ""
-    @Published var fraction = 0.0
-    @Published var error: String?
-    private var taskID = UUID()
+struct DeviceStatus {
+    let title: String
+    let detail: String
+    let support: String
+    let status: String
+    let isAvailable: Bool
 
-    func refresh() {
+    init() {
         let probe = ELBridge.inspectDevice()
-        let system = probe["target"] as? String
-        systemTitle = system.map { "iOS " + $0 } ?? "无法识别系统"
-        systemDetail = [probe["machine"] as? String, probe["build"] as? String].compactMap { $0 }.joined(separator: " · ")
+        title = (probe["target"] as? String).map { "iOS " + $0 } ?? "无法识别系统"
+        var edition = ""
         do {
             let manifest = try ComponentManifest.load()
-            supportText = manifest.componentKeys == ["15"] ? "iOS 15 专用版，支持 15.0～15.8.x。" :
-                "常规版，支持 iOS 16.x 和 17.0～17.3.x。"
-            let selected = try manifest.target(from: probe)
-            target = selected
-            systemDetail = "\(selected.device) · \(selected.build) · 组件 \(selected.key)"
-            let count = probe["images"] as? Int ?? 0
+            edition = manifest.componentKeys == ["15"] ? "iOS 15 专用版 · 15.0～15.8.x" :
+                "常规版 · iOS 16.x、17.0～17.3.x"
+            let target = try manifest.target(from: probe)
+            let images = probe["images"] as? Int ?? 0
             let checks = probe["checks"] as? Int ?? 0
-            deviceStatus = "本机可用 · \(count) 个镜像 · \(checks) 项自检通过"
+            detail = "\(target.device) · \(target.build) · 组件 \(target.key)"
+            status = "本机可用 · \(images) 个镜像 · \(checks) 项自检通过"
+            isAvailable = true
         } catch {
-            target = nil
-            deviceStatus = error.localizedDescription
+            detail = [probe["machine"] as? String, probe["build"] as? String].compactMap { $0 }.joined(separator: " · ")
+            status = error.localizedDescription
+            isAvailable = false
+        }
+        support = edition
+    }
+}
+
+@MainActor
+final class ExportModel: ObservableObject {
+    @Published private(set) var device: DeviceStatus?
+    @Published private(set) var input: ImportedIPA?
+    @Published private(set) var result: IPAResult?
+    @Published private(set) var activity = JobActivity.idle
+    @Published private(set) var importError: String?
+    @Published var error: String?
+
+    var busy: Bool { activity != .idle }
+    var canExport: Bool { !busy && input != nil && device?.isAvailable == true }
+
+    init() { refresh() }
+
+    func refresh() {
+        device = nil
+        Task {
+            device = await Task.detached(priority: .userInitiated) { DeviceStatus() }.value
         }
     }
 
@@ -55,71 +69,89 @@ final class ExportModel: ObservableObject {
             importError = "没有收到文件，请从「文件」分享 IPA 到 Encore IPA。"
             return
         }
-        busy = true
-        importing = true
+        activity = .importing
         importError = nil
-        step = "正在导入 IPA"
         // Acquire access before returning to the document picker or Files.
         let scoped = url.startAccessingSecurityScopedResource()
         Task {
             defer {
                 if scoped { url.stopAccessingSecurityScopedResource() }
-                importing = false
-                busy = false
+                activity = .idle
             }
             do {
-                let selected = try await Task.detached(priority: .userInitiated) {
-                    try ImportedIPA(source: url)
+                input = try await Task.detached(priority: .userInitiated) { [previous = self.input] in
+                    let copy = try ImportedIPA(source: url)
+                    previous?.discard()
+                    return copy
                 }.value
-                input?.discard()
-                input = selected
                 result = nil
             } catch {
                 importError = "导入失败，\(error.localizedDescription)"
+                reconcileCache()
             }
         }
     }
 
     func export() {
-        guard let input, target != nil, !busy else { return }
+        guard canExport, let input else { return }
         let id = UUID()
-        taskID = id
-        busy = true
-        step = "准备处理"
-        fraction = 0
-        result = nil
+        activity = .exporting(id, "准备处理", 0)
         let previousIdleSetting = UIApplication.shared.isIdleTimerDisabled
         UIApplication.shared.isIdleTimerDisabled = true
         Task {
             defer {
                 UIApplication.shared.isIdleTimerDisabled = previousIdleSetting
-                busy = false
+                activity = .idle
             }
             do {
+                // Keep the last good result available if a retry fails.
                 result = try await Task.detached(priority: .userInitiated) { [self] in
-                    try IPAJob.run(input) { stage, value in
+                    try IPAJob.run(input) { step, fraction in
                         DispatchQueue.main.async {
-                            guard self.taskID == id && self.busy else { return }
-                            self.step = stage
-                            self.fraction = value
+                            self.activity.updateExport(id, step, fraction)
                         }
                     }
                 }.value
-            } catch { self.error = error.localizedDescription }
+            } catch {
+                reconcileCache()
+                self.error = result == nil ? error.localizedDescription :
+                    "重新处理失败，仍可保存上次结果。\n\(error.localizedDescription)"
+            }
         }
     }
 
-    func clean() -> Bool {
+    func clean() async -> Bool {
         guard !busy else { return false }
+        activity = .cleaning
+        defer { activity = .idle }
         do {
-            try IPAJob.clean()
+            try await Task.detached(priority: .userInitiated) { try IPAJob.clean() }.value
             result = nil
             input = nil
             importError = nil
             return true
         } catch {
-            self.error = error.localizedDescription
+            reconcileCache()
+            self.error = "清理未完成，\(error.localizedDescription)"
             return false
         }
+    }
+
+    // iOS can evict temporary files while the app is in the background.
+    func checkCacheOnReturn() {
+        guard !busy else { return }
+        let hadResult = result != nil
+        reconcileCache()
+        if hadResult && result == nil {
+            error = input == nil ? "导出缓存已失效，请重新选择 IPA。" : "导出缓存已失效，请重新处理。"
+        }
+    }
+
+    private func reconcileCache() {
+        if let input, !input.isAvailable {
+            self.input = nil
+            importError = "导入缓存已失效，请重新选择 IPA。"
+        }
+        if let result, !result.isAvailable { self.result = nil }
     }
 }

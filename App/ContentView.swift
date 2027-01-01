@@ -38,23 +38,29 @@ private struct SaveFiles: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
 }
 
-private struct ShareFile: UIViewControllerRepresentable, Identifiable {
-    let id: URL
+private struct ShareFile: UIViewControllerRepresentable {
+    let url: URL
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [id], applicationActivities: nil)
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
     }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
+@MainActor
 struct ContentView: View {
+    private enum Sheet: Hashable, Identifiable {
+        case pick, save([URL]), share(URL)
+        var id: Self { self }
+    }
+
     @StateObject private var model = ExportModel()
-    @State private var showingPicker = false
-    @State private var saving = false
-    @State private var sharing: ShareFile?
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var sheet: Sheet?
     @State private var confirmClean = false
     @State private var cleanNotice: UUID?
-    @State private var started = false
-    private let tint = Color(red: 0.05, green: 0.47, blue: 0.49)
+    private let accent = Color(red: 0.04, green: 0.42, blue: 0.44)
+    private var tint: Color { colorScheme == .dark ? .teal : accent }
 
     var body: some View {
         Group {
@@ -65,155 +71,248 @@ struct ContentView: View {
             }
         }
         .tint(tint)
+        .sheet(item: $sheet) { item in
+            switch item {
+            case .pick:
+                ImportPicker(onPick: receiveIPA, onCancel: { sheet = nil })
+            case .save(let files): SaveFiles(files: files)
+            case .share(let url): ShareFile(url: url)
+            }
+        }
+        .onOpenURL { receiveIPA($0) }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { model.checkCacheOnReturn() }
+        }
+        .alert("无法完成操作", isPresented: Binding(get: { model.error != nil },
+                                               set: { if !$0 { model.error = nil } })) {
+            Button("知道了", role: .cancel) {}
+        } message: { Text(model.error ?? "") }
+    }
+
+    private func receiveIPA(_ url: URL?) {
+        // Acquire access in the import callback before dismissing the picker.
+        model.importIPA(url)
+        sheet = nil
     }
 
     private var screen: some View {
-        Group {
-            List {
-                Section {
-                    HStack(spacing: 14) {
-                        Image(systemName: "shippingbox.fill")
-                            .font(.title).foregroundStyle(tint)
-                            .frame(width: 52, height: 52)
-                            .background(tint.opacity(0.11), in: RoundedRectangle(cornerRadius: 14))
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(model.systemTitle).font(.title2.bold())
-                            Text(model.systemDetail).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }.padding(.vertical, 6)
-                    Label(model.deviceStatus, systemImage: model.target != nil ? "checkmark.circle.fill" : "info.circle")
-                        .font(.footnote).foregroundStyle(model.target != nil ? tint : .secondary)
-                    if model.target == nil {
-                        Button("重新检测本机系统") { model.refresh() }
-                    }
-                } header: {
-                    Text("本机系统")
-                } footer: {
-                    Text(model.supportText)
-                }
-                Section {
-                    fileSelection
-                    if let problem = model.importError {
-                        Label(problem, systemImage: "exclamationmark.triangle")
-                            .font(.footnote).foregroundStyle(.orange)
-                    }
-                } header: {
-                    Text("输入文件")
-                } footer: {
-                    Text("也可在「文件」中长按 IPA，选择「分享」→「Encore IPA」。只处理你有权修改的未加密 IPA，保留原文件。")
-                }
-
-                if model.busy {
-                    Section {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(model.step).font(.subheadline)
-                            if model.importing { ProgressView() }
-                            else { ProgressView(value: model.fraction) }
-                            Text("请保持应用在前台").font(.caption).foregroundStyle(.secondary)
-                        }.padding(.vertical, 5)
-                    }
-                } else if let result = model.result {
-                    Section {
-                        Label("已打包，需重新签名", systemImage: "checkmark.seal").font(.headline)
-                        Text(result.summary).font(.footnote).foregroundStyle(.secondary)
-                        Button { saving = true } label: { Label("将 IPA 和报告存入文件", systemImage: "folder.badge.plus") }
-                        if #available(iOS 16, *) {
-                            ShareLink(item: result.ipa) { Label("分享 IPA", systemImage: "square.and.arrow.up") }
-                            ShareLink(item: result.report) { Label("分享 JSON 报告", systemImage: "doc.text") }
-                        } else {
-                            Button { sharing = ShareFile(id: result.ipa) } label: {
-                                Label("分享 IPA", systemImage: "square.and.arrow.up")
-                            }
-                            Button { sharing = ShareFile(id: result.report) } label: {
-                                Label("分享 JSON 报告", systemImage: "doc.text")
-                            }
-                        }
-                    } header: {
-                        Text("导出结果")
-                    } footer: {
-                        Text("结果保存在缓存中，请及时另存。打包成功不保证目标应用能启动或正常使用。")
-                    }
-                }
-                Section {
-                    Button("清理处理缓存", role: .destructive) { confirmClean = true }
-                }
-            }
-            .navigationTitle("Encore IPA")
-            .disabled(model.busy)
-            .safeAreaInset(edge: .bottom) {
-                Button { model.export() } label: {
-                    Label("处理并导出", systemImage: "arrow.down.doc.fill")
-                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 7)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.input == nil || model.busy || model.target == nil)
-                .padding().background(.bar)
-            }
-            .sheet(isPresented: $showingPicker) {
-                ImportPicker(onPick: { url in
-                    model.importIPA(url)
-                    showingPicker = false
-                }, onCancel: { showingPicker = false })
-            }
-            .onOpenURL { url in
-                showingPicker = false
-                model.importIPA(url)
-            }
-            .sheet(isPresented: $saving) {
-                if let result = model.result { SaveFiles(files: [result.ipa, result.report]) }
-            }
-            .sheet(item: $sharing) { $0 }
-            .alert("无法完成操作", isPresented: Binding(get: { model.error != nil },
-                                                  set: { if !$0 { model.error = nil } })) {
-                Button("知道了", role: .cancel) {}
-            } message: { Text(model.error ?? "") }
-            .confirmationDialog("清理所有未另存的结果和临时文件？原始 IPA 不受影响。", isPresented: $confirmClean, titleVisibility: .visible) {
-                Button("清理", role: .destructive) {
-                    cleanNotice = model.clean() ? UUID() : nil
-                }
-            }
-            .overlay(alignment: .bottom) {
+        List {
+            deviceSection
+            inputSection
+            if !model.busy, let result = model.result { resultSection(result) }
+            cacheSection
+        }
+        .navigationTitle("Encore IPA")
+        .navigationBarTitleDisplayMode(.large)
+        .disabled(model.busy)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 10) {
                 if let notice = cleanNotice {
                     Label("处理缓存已清理", systemImage: "checkmark.circle.fill")
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 18).padding(.vertical, 12)
-                        .background(.regularMaterial, in: Capsule())
-                        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
-                        .padding(.bottom, 94)
-                        .allowsHitTesting(false)
+                        .font(.subheadline)
                         .task(id: notice) {
                             UIAccessibility.post(notification: .announcement, argument: "处理缓存已清理")
                             try? await Task.sleep(nanoseconds: 2_000_000_000)
-                            guard !Task.isCancelled, cleanNotice == notice else { return }
-                            cleanNotice = nil
+                            if !Task.isCancelled && cleanNotice == notice { cleanNotice = nil }
                         }
                 }
+                primaryAction
             }
-            .animation(.easeOut(duration: 0.18), value: cleanNotice)
-            .onAppear {
-                guard !started else { return }
-                started = true
-                model.refresh()
+            .frame(maxWidth: .infinity)
+            .padding().background(.bar)
+        }
+    }
+
+    private var deviceSection: some View {
+        Section {
+            HStack(spacing: 14) {
+                Image(systemName: "shippingbox.fill")
+                    .font(.title).foregroundStyle(tint)
+                    .frame(width: 52, height: 52)
+                    .background(tint.opacity(0.11), in: RoundedRectangle(cornerRadius: 14))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(model.device?.title ?? "正在识别系统").font(.title2.bold())
+                    if let device = model.device, !device.detail.isEmpty {
+                        Text(device.detail).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(.vertical, 6)
+            .accessibilityElement(children: .combine)
+
+            if let device = model.device {
+                if device.isAvailable {
+                    Label(device.status, systemImage: "checkmark.circle.fill")
+                        .font(.footnote).foregroundStyle(tint)
+                } else {
+                    warning(device.status)
+                    if model.input == nil {
+                        Button("重新检测本机系统") { model.refresh() }
+                    }
+                }
+            } else {
+                HStack {
+                    ProgressView()
+                    Text("正在检查系统组件…").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            HStack(alignment: .firstTextBaseline) {
+                Text("本机系统").layoutPriority(1)
+                Spacer()
+                if let version = IPAJob.toolVersion, let build = IPAJob.toolBuild {
+                    Text("v\(version) · 构建 \(build)").font(.caption).textCase(nil)
+                }
+            }
+        } footer: {
+            if let device = model.device, !device.support.isEmpty { Text(device.support) }
+        }
+    }
+
+    private var inputSection: some View {
+        Section {
+            if let input = model.input {
+                Button { sheet = .pick } label: {
+                    HStack(spacing: 12) {
+                        fileIcon
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(input.url.lastPathComponent).lineLimit(2).truncationMode(.middle)
+                            Text("已导入 · \(ByteCountFormatter.string(fromByteCount: input.bytes, countStyle: .file))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("更换").font(.subheadline).fixedSize()
+                    }
+                }
+            } else {
+                HStack(spacing: 12) {
+                    fileIcon
+                    Text(model.activity == .importing ? "正在复制所选文件…" : "未选择 IPA")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let problem = model.importError {
+                warning(problem)
+                if model.input != nil { Text("仍使用上次选择的 IPA。").font(.footnote) }
+            }
+        } header: {
+            Text("输入文件")
+        } footer: {
+            VStack(alignment: .leading, spacing: 3) {
+                if model.input == nil && model.activity != .importing {
+                    Text("也可从「文件」分享 IPA 到 Encore IPA。")
+                }
+                Text("仅处理你有权修改的未加密 IPA，保留原文件。")
             }
         }
     }
 
-    private var fileSelection: some View {
-        Button { showingPicker = true } label: {
-            HStack {
-                Image(systemName: "doc.badge.plus")
-                if let input = model.input {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(input.url.lastPathComponent).lineLimit(2)
-                        Text("已导入 · \(ByteCountFormatter.string(fromByteCount: input.bytes, countStyle: .file))")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                } else {
-                    Text("从文件选择 IPA")
+    private var fileIcon: some View {
+        let color: Color = model.input == nil ? .secondary : tint
+        return Image(systemName: model.input == nil ? "doc" : "doc.fill")
+            .font(.title3).foregroundStyle(color)
+            .frame(width: 36, height: 36)
+            .background(color.opacity(0.11), in: RoundedRectangle(cornerRadius: 9))
+            .accessibilityHidden(true)
+    }
+
+    private var cacheSection: some View {
+        Section {
+            Button(role: .destructive) { confirmClean = true } label: {
+                Label("清理缓存", systemImage: "trash").labelStyle(.titleAndIcon)
+            }
+            .confirmationDialog("清理导入副本和所有未另存的结果？原始 IPA 不受影响。",
+                                isPresented: $confirmClean, titleVisibility: .visible) {
+                Button("清理缓存", role: .destructive) {
+                    Task { if await model.clean() { cleanNotice = UUID() } }
                 }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+
+    private func resultSection(_ result: IPAResult) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("已打包，安装前需重新签名", systemImage: "shippingbox").font(.headline)
+                Text(result.ipa.lastPathComponent).font(.footnote).lineLimit(2).truncationMode(.middle)
+                if result.needsReview {
+                    warning("存在兼容性风险，请查看检查摘要。")
+                }
+            }
+            DisclosureGroup("检查摘要") {
+                Text(result.summary).font(.footnote).textSelection(.enabled)
+            }
+            shareButton(result.ipa, title: "分享 IPA", icon: "square.and.arrow.up")
+            shareButton(result.report, title: "分享 JSON 报告", icon: "doc.text")
+            if model.canExport {
+                Button { model.export() } label: { Label("重新处理", systemImage: "arrow.clockwise") }
+            }
+        } header: {
+            Text("导出结果")
+        } footer: {
+            Text("更换 IPA 前请先另存结果。打包成功不保证目标应用能启动或正常使用。")
+        }
+    }
+
+    private func warning(_ message: String) -> some View {
+        Label {
+            Text(message).foregroundStyle(.primary)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+        .font(.subheadline)
+    }
+
+    @ViewBuilder
+    private func shareButton(_ url: URL, title: String, icon: String) -> some View {
+        let label = Label(title, systemImage: icon)
+        if #available(iOS 16, *) {
+            ShareLink(item: url) { label }
+        } else {
+            Button { sheet = .share(url) } label: { label }
+        }
+    }
+
+    @ViewBuilder
+    private var primaryAction: some View {
+        switch model.activity {
+        case .importing: ProgressView("正在导入 IPA")
+        case .cleaning: ProgressView("正在清理缓存")
+        case let .exporting(_, step, fraction):
+            ProgressView(value: fraction) {
+                HStack {
+                    Text(step).lineLimit(2).truncationMode(.middle)
+                    Spacer()
+                    Text("\(Int(fraction * 100))%").monospacedDigit()
+                }
+            }
+            Text("请保持应用在前台").font(.caption).foregroundStyle(.secondary)
+        case .idle:
+            if let result = model.result {
+                primaryButton("将 IPA 和报告存入文件", icon: "folder.badge.plus") { sheet = .save(result.files) }
+            } else if model.input == nil {
+                primaryButton("从文件选择 IPA", icon: "folder") { sheet = .pick }
+            } else if model.canExport {
+                primaryButton("处理并导出", icon: "arrow.down.doc.fill") { model.export() }
+            } else if model.device == nil {
+                ProgressView("正在检测本机系统")
+            } else {
+                primaryButton("重新检测本机系统", icon: "arrow.clockwise") { model.refresh() }
+            }
+        }
+    }
+
+    private func primaryButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .labelStyle(.titleAndIcon)
+                .font(.headline).frame(maxWidth: .infinity, minHeight: 36)
+                .multilineTextAlignment(.center)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .tint(accent)
+        .foregroundColor(.white)
     }
 }

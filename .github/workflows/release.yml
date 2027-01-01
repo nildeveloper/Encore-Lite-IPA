@@ -20,6 +20,8 @@ permissions:
 
 jobs:
   build:
+    # Prebuilt releases already carry the validated IPAs and their checksums.
+    if: github.event_name != 'release' || !contains(join(github.event.release.assets.*.name), '.ipa')
     strategy:
       fail-fast: false
       matrix:

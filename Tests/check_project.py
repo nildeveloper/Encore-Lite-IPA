@@ -13,11 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'EncoreIPA.xcodeproj'
 UPSTREAM = json.loads((ROOT / 'Native/Upstream.json').read_text())
 MANIFEST = json.loads((ROOT / 'Resources/Components.json').read_text())
+RELEASE_INFO = plistlib.loads((ROOT / 'Tools/Theos/Resources/Info.plist').read_bytes())
 
 
 def document_types():
     xcode = plistlib.loads((ROOT / 'App/Info.plist').read_bytes())
-    release = plistlib.loads((ROOT / 'Tools/Theos/Resources/Info.plist').read_bytes())
+    release = RELEASE_INFO
     for key in ('LSSupportsOpeningDocumentsInPlace', 'CFBundleDocumentTypes', 'UTImportedTypeDeclarations'):
         assert xcode[key] == release[key], key
     assert release['LSSupportsOpeningDocumentsInPlace'] is True
@@ -56,10 +57,14 @@ def project():
         if item['isa'] == 'PBXFileReference' and item['sourceTree'] != 'BUILT_PRODUCTS_DIR':
             path = (ROOT / item['path']).resolve()
             assert path.is_relative_to(ROOT) and path.is_file()
+    version = RELEASE_INFO['CFBundleShortVersionString']
+    build = RELEASE_INFO['CFBundleVersion']
+    assert f'Version: {version}' in (ROOT / 'control').read_text().splitlines()
+    assert build.isdecimal() and int(build) > 0
     for value in objs[target['buildConfigurationList']]['buildConfigurations']:
         options = objs[value]['buildSettings']
-        assert options['MARKETING_VERSION'] == '0.1.3'
-        assert options['CURRENT_PROJECT_VERSION'] == '7'
+        assert options['MARKETING_VERSION'] == version
+        assert options['CURRENT_PROJECT_VERSION'] == build
         assert options['INFOPLIST_FILE'] == 'App/Info.plist'
         assert options['SWIFT_OBJC_BRIDGING_HEADER'] == 'Native/ELBridge.h'
         assert {'-lz', '-lcompression'} <= set(options['OTHER_LDFLAGS'].split())

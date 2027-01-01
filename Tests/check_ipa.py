@@ -35,8 +35,7 @@ def check(ipa):
             if source.name == 'Info.plist':
                 info = plistlib.loads(bundled)
                 assert info == dict(plistlib.loads(source.read_bytes()), MinimumOSVersion=minimum)
-                assert info['CFBundleShortVersionString'] == '0.1.3'
-                assert info['CFBundleVersion'] == '7'
+                assert info['CFBundleVersion'].isdecimal() and int(info['CFBundleVersion']) > 0
                 assert f"Version: {info['CFBundleShortVersionString']}" in (ROOT / 'control').read_text().splitlines()
             else:
                 assert bundled == source.read_bytes(), source.name

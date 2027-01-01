@@ -213,7 +213,14 @@ struct Review {
         if (skippedABI) summary = [summary stringByAppendingFormat:@" 另有 %d 项新版入口因架构差异保留原调用。", skippedABI];
         if (instructionsLeft) summary = [summary stringByAppendingFormat:@" 仍有 %zu 条本机可能不支持的指令。", instructionsLeft];
         if (longHeaders.count) summary = [summary stringByAppendingFormat:@" %lu 个可执行文件的头部超过 16 KiB。", (unsigned long)longHeaders.count];
-        return @{@"embedded_libraries":embedded, @"embedded_loads_checked":@(checkedPaths),
+        NSUInteger failedShaders = 0;
+        for (NSDictionary *item in shaders) failedShaders += [item[@"failed"] unsignedIntegerValue];
+        if (failedShaders) summary = [summary stringByAppendingFormat:@" %lu 个 Metal 函数转换失败。", (unsigned long)failedShaders];
+        if (incomparable.count) summary = [summary stringByAppendingFormat:@" %lu 个文件的导入表无法比对。", (unsigned long)incomparable.count];
+        const bool needsReview = strong || uncertain || loads.count || instructionsLeft || longHeaders.count ||
+                                 skippedABI || failedShaders || incomparable.count;
+        return @{@"requires_review":@(needsReview),
+                 @"embedded_libraries":embedded, @"embedded_loads_checked":@(checkedPaths),
                  @"oversized_headers":longHeaders, @"stand_ins":standIns, @"missing_symbols":missingSymbols,
                  @"summary":summary, @"output_images":images, @"newer_binary_minimums":newer,
                  @"component_key":text(system.key), @"swift_pack_redirects":@(packCalls), @"swift_fields_named":swiftFieldsNamed,
