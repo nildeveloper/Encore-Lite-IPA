@@ -59,7 +59,7 @@ def project():
     for value in objs[target['buildConfigurationList']]['buildConfigurations']:
         options = objs[value]['buildSettings']
         assert options['MARKETING_VERSION'] == '0.1.3'
-        assert options['CURRENT_PROJECT_VERSION'] == '5'
+        assert options['CURRENT_PROJECT_VERSION'] == '6'
         assert options['INFOPLIST_FILE'] == 'App/Info.plist'
         assert options['SWIFT_OBJC_BRIDGING_HEADER'] == 'Native/ELBridge.h'
         assert {'-lz', '-lcompression'} <= set(options['OTHER_LDFLAGS'].split())

@@ -1,5 +1,12 @@
 # 更新日志
 
+## 0.1.3 Beta 3（构建 6）
+
+- 针对 [#1](https://github.com/nildeveloper/Encore-Lite-IPA/issues/1) 的后续反馈，调整系统选择器，尝试解决 TrollStore 安装后本地 IPA 灰色不可选的问题。其他格式也可能可选，导入时仍会核对扩展名和文件属性。
+- 默认就地打开并只读复制到临时目录，保留「使用系统副本导入」和「文件」分享导入。取消或导入失败时保留原选择。
+- 新增「从文件夹选取 IPA」。选取存放 IPA 的文件夹后，回到工具内选文件。只列出当前层的普通 IPA 文件，导入结束或关闭列表后释放文件夹访问权限。
+- 两个版本沿用 Encore-Lite 0.6.12。iOS 16.5.1 上的 TrollStore 选择器仍待真机复测。
+
 ## 0.1.3 Beta 2（构建 5）
 
 - 同步 [Encore-Lite 0.6.12](https://github.com/px86-dev/Encore-Lite/tree/dae3a70bec61d8e1fdb283993b9e9fe43fd3356e)，更新兼容库、跨框架符号匹配、超长可执行文件头处理及 Metal 数学函数兼容。

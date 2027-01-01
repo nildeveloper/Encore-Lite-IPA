@@ -26,20 +26,22 @@ make package
 
 ## IPA 导入验证
 
-应用内的 UIKit 选择器请求单个 IPA 副本。仅当系统交付的是应用临时目录内的选择器副本时，工具才直接移入任务目录。从「文件」打开的 URL 在回调时申请访问，通过 `NSFileCoordinator` 读取并复制，完成后释放访问权限。导出从已导入副本读取，替换成功或清理缓存时移除旧副本。
+文件选择器接受 `UTType.item`、`UTType.data` 和系统为 `.ipa` 注册的所有类型，导入时核对扩展名、普通文件属性、非空及符号链接。默认就地打开，与分享入口共用读取逻辑。在回调时申请访问，通过 `NSFileCoordinator` 读取并复制，完成后释放访问权限。「使用系统副本导入」使用同样的过滤范围，只有系统交付的临时目录副本才会直接移入任务目录。
+
+「从文件夹选取 IPA」只请求 `.folder`。文件夹授权覆盖目录读取、用户选取和复制期间。只列出当前目录下扩展名匹配的可见普通文件，排除子目录和符号链接。关闭列表或导入结束后释放访问权限，不持久化目录授权。导出从已导入副本读取，替换成功或清理缓存时移除旧副本。
 
 `App/Info.plist` 供 Xcode 合并文稿类型配置，Theos 和发布工作流使用 `Tools/Theos/Resources/Info.plist`。`Tests/check_project.py` 核对两者的 IPA 类型和打开方式。`Tests/check_targets.py` 验证临时副本、共享文件、同名替换、错误输入和清理。
 
 [签名脚本](../Tools/sign_app.py) 仅对工具自身的临时签名写入明确的应用标识和团队标识。TrollStore 在缺少签名权限信息时可能采用[通配标识](https://github.com/opa334/TrollStore/blob/88424f683b2a08f34a3f88985f790f97d84ce1df/RootHelper/main.m#L630-L646)。[类似案例](https://github.com/serika12345/librepaint/issues/139#issuecomment-8128024221)提示这可能影响文件交接。Xcode 使用开发者自己的签名，重新签名时应使用与新团队及包名一致的应用标识。
 
-在真机上用相同安装方式分别试选工具自身的 IPA 和一个较大的未加密 IPA。核对选择器能否退出、文件名和大小是否正确、取消重选是否保留原选择。再从「文件」分享打开，分别验证应用未启动和已打开两种状态，最后确认导出结果和原文件。
+在真机上用相同安装方式分别试选工具自身的 IPA 和一个较大的未加密 IPA。分别测试默认打开、系统副本和文件夹入口。核对文件是否置灰、选择器能否退出、文件名和大小是否正确、取消重选是否保留原选择。再从「文件」分享打开，分别验证应用未启动和已打开两种状态，最后确认导出结果和原文件。
 
 ## GitHub Release
 
 [工作流](../.github/workflows/release.yml) 提供两个入口。
 
 1. **手动验证**。从 Actions 手动运行 `Build Encore IPA`，选择分支或标签及运行器。默认使用 `macos-26`，也可切到 `macos-15-intel` 或 `macos-15`，无需修改工作流。常规验证只需运行一次，两个独立任务会在同一种运行器上分别完成常规版七组、iOS 15 专用版四组模拟导出及 IPA 校验。`encore-ipa-standard` 和 `encore-ipa-ios15` 构建产物保留 14 天，手动运行不会发布 Release。
-2. **正式发布**。在 GitHub 的 Releases 页面选择目标提交及匹配的标签，例如 `v0.1.3`。发布后，`release.published` 使用 `macos-26` 构建。测试版可用 `v0.1.3-beta.2`，无需更改 App 版本。构建成功后，单独的上传任务核对摘要，添加 `Encore-Lite-IPA-0.1.3.ipa`、`Encore-Lite-IPA-0.1.3-iOS15.ipa` 及各自的 `.ipa.sha256`。公开的预发布版本也会触发，草稿不会触发。
+2. **正式发布**。在 GitHub 的 Releases 页面选择目标提交及匹配的标签，例如 `v0.1.3`。发布后，`release.published` 使用 `macos-26` 构建。测试版可用 `v0.1.3-beta.3`，无需更改 App 版本。构建成功后，单独的上传任务核对摘要，添加 `Encore-Lite-IPA-0.1.3.ipa`、`Encore-Lite-IPA-0.1.3-iOS15.ipa` 及各自的 `.ipa.sha256`。公开的预发布版本也会触发，草稿不会触发。
 
 构建任务仅有仓库读取权限，使用所选运行器自带的 iPhoneOS SDK、仓内 ZIPFoundation 源码与官方 deb。模拟测试使用运行器的原生架构，发布脚本统一生成 iPhone 的 `arm64` 可执行文件并校验成品架构。资源脚本核对软件包摘要后再解包。只有发布附件任务需要 `contents: write`，使用 GitHub 自动提供的令牌，无需个人令牌或 Apple 证书。工作流不会覆盖同名附件。启用不可变发布时，可先手动构建并在发布草稿中附上成品。
 

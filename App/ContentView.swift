@@ -1,16 +1,15 @@
 import SwiftUI
 import UIKit
-import UniformTypeIdentifiers
 
 private struct ImportPicker: UIViewControllerRepresentable {
-    @Binding var isPresented: Bool
+    let mode: IPAPickerMode
     let onPick: (URL?) -> Void
+    let onCancel: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let ipa = UTType(filenameExtension: "ipa", conformingTo: .data) ?? .data
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [ipa.isDynamic ? .data : ipa], asCopy: true)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: mode.contentTypes, asCopy: mode.asCopy)
         picker.allowsMultipleSelection = false
         picker.delegate = context.coordinator
         return picker
@@ -23,12 +22,11 @@ private struct ImportPicker: UIViewControllerRepresentable {
         init(_ parent: ImportPicker) { self.parent = parent }
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            parent.isPresented = false
             parent.onPick(urls.first)
         }
 
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            parent.isPresented = false
+            parent.onCancel()
         }
     }
 }
@@ -51,7 +49,7 @@ private struct ShareFile: UIViewControllerRepresentable, Identifiable {
 
 struct ContentView: View {
     @StateObject private var model = ExportModel()
-    @State private var showingPicker = false
+    @State private var pickerMode: IPAPickerMode?
     @State private var saving = false
     @State private var sharing: ShareFile?
     @State private var confirmClean = false
@@ -95,22 +93,14 @@ struct ContentView: View {
                     Text(model.supportText)
                 }
                 Section {
-                    Button {
-                        showingPicker = true
-                    } label: {
-                        HStack {
-                            Image(systemName: "doc.badge.plus")
-                            if let input = model.input {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(input.url.lastPathComponent).lineLimit(2)
-                                    Text("已导入 · \(ByteCountFormatter.string(fromByteCount: input.bytes, countStyle: .file))")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                            } else {
-                                Text("从文件选择 IPA")
+                    if model.folderFiles.isEmpty {
+                        fileSelection
+                    } else {
+                        Button("关闭文件夹") { model.closeFolder() }
+                        ForEach(model.folderFiles, id: \.self) { file in
+                            Button { model.importIPA(file) } label: {
+                                Label(file.lastPathComponent, systemImage: "doc").lineLimit(2)
                             }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     if let problem = model.importError {
@@ -118,9 +108,13 @@ struct ContentView: View {
                             .font(.footnote).foregroundStyle(.orange)
                     }
                 } header: {
-                    Text("输入文件")
+                    Text(model.folderFiles.isEmpty ? "输入文件" : "选择文件夹中的 IPA")
                 } footer: {
-                    Text("也可在「文件」中长按 IPA，选择「分享」→「Encore IPA」。只处理你有权修改的未加密 IPA，保留原文件。")
+                    if model.folderFiles.isEmpty {
+                        Text("IPA 灰色不可选时，请选取所在文件夹，或在「文件」中长按 IPA，选择「分享」→「Encore IPA」。只处理你有权修改的未加密 IPA，保留原文件。")
+                    } else {
+                        Text("只显示当前文件夹中的 IPA。导入完成或关闭列表后会释放文件夹访问权限。")
+                    }
                 }
 
                 if model.busy {
@@ -166,17 +160,18 @@ struct ContentView: View {
                         .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 7)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.input == nil || model.busy || model.target == nil)
+                .disabled(model.input == nil || model.busy || model.target == nil || !model.folderFiles.isEmpty)
                 .padding().background(.bar)
             }
-            .sheet(isPresented: $showingPicker) {
-                ImportPicker(isPresented: $showingPicker) { url in
-                    model.importIPA(url, pickerCopy: true)
-                }
+            .sheet(item: $pickerMode) { mode in
+                ImportPicker(mode: mode, onPick: { url in
+                    model.importIPA(url, mode: mode)
+                    pickerMode = nil
+                }, onCancel: { pickerMode = nil })
             }
             .onOpenURL { url in
-                showingPicker = false
-                model.importIPA(url, pickerCopy: false)
+                pickerMode = nil
+                model.importIPA(url)
             }
             .sheet(isPresented: $saving) {
                 if let result = model.result { SaveFiles(files: [result.ipa, result.report]) }
@@ -214,6 +209,32 @@ struct ContentView: View {
                 started = true
                 model.refresh()
             }
+        }
+    }
+
+    @ViewBuilder
+    private var fileSelection: some View {
+        Button { pickerMode = .open } label: {
+            HStack {
+                Image(systemName: "doc.badge.plus")
+                if let input = model.input {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(input.url.lastPathComponent).lineLimit(2)
+                        Text("已导入 · \(ByteCountFormatter.string(fromByteCount: input.bytes, countStyle: .file))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text("从文件选择 IPA")
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        Button { pickerMode = .folder } label: {
+            Label("从文件夹选取 IPA", systemImage: "folder")
+        }
+        Button { pickerMode = .copy } label: {
+            Label("使用系统副本导入", systemImage: "doc.on.doc")
         }
     }
 }

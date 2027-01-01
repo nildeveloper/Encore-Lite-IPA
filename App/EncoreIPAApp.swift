@@ -13,6 +13,8 @@ final class ExportModel: ObservableObject {
     @Published private(set) var input: ImportedIPA?
     @Published private(set) var importing = false
     @Published private(set) var importError: String?
+    @Published private(set) var folderFiles: [URL] = []
+    private var selectedFolder: IPAFolder?
     @Published var result: IPAResult?
     @Published var target: ExportTarget?
     @Published var systemTitle = "正在识别系统"
@@ -46,7 +48,12 @@ final class ExportModel: ObservableObject {
         }
     }
 
-    func importIPA(_ url: URL?, pickerCopy: Bool) {
+    func closeFolder() {
+        folderFiles = []
+        selectedFolder = nil
+    }
+
+    func importIPA(_ url: URL?, mode: IPAPickerMode = .open) {
         guard !busy else {
             importError = "正在处理其他文件，完成后请重新导入。"
             return
@@ -58,9 +65,10 @@ final class ExportModel: ObservableObject {
         busy = true
         importing = true
         importError = nil
-        step = "正在导入 IPA"
-        // Capture access in the open-URL callback, before returning to the file provider.
-        let scoped = url.startAccessingSecurityScopedResource()
+        step = mode == .folder ? "正在查找 IPA" : "正在导入 IPA"
+        // A child selected from the list needs its parent's grant until the copy finishes.
+        let folder = mode == .folder ? IPAFolder(url) : nil
+        let scoped = folder == nil && url.startAccessingSecurityScopedResource()
         Task {
             defer {
                 if scoped { url.stopAccessingSecurityScopedResource() }
@@ -68,8 +76,16 @@ final class ExportModel: ObservableObject {
                 busy = false
             }
             do {
+                if let folder {
+                    let files = try await Task.detached(priority: .userInitiated) { try folder.files() }.value
+                    guard !files.isEmpty else { throw JobError("当前文件夹没有 IPA，请选择直接存放 IPA 的文件夹。") }
+                    selectedFolder = folder
+                    folderFiles = files
+                    return
+                }
+                defer { closeFolder() }
                 let selected = try await Task.detached(priority: .userInitiated) {
-                    try ImportedIPA(source: url, pickerCopy: pickerCopy)
+                    try ImportedIPA(source: url, pickerCopy: mode.asCopy)
                 }.value
                 input?.discard()
                 input = selected
@@ -113,6 +129,7 @@ final class ExportModel: ObservableObject {
         guard !busy else { return false }
         do {
             try IPAJob.clean()
+            closeFolder()
             result = nil
             input = nil
             importError = nil

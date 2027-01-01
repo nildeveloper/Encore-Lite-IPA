@@ -1,5 +1,6 @@
 // Host checks use an in-memory test double. No output app is run.
 import Foundation
+import UniformTypeIdentifiers
 
 @main
 struct TargetTests {
@@ -60,6 +61,41 @@ struct TargetTests {
         return data
     }
 
+    static func pickerTests() throws {
+        let types = IPAPickerMode.open.contentTypes
+        precondition(types.contains(.item) && types.contains(.data))
+        precondition(Set(types).count == types.count)
+        let associations = UTType.types(tag: "ipa", tagClass: .filenameExtension, conformingTo: nil)
+        precondition(Set(associations).isSubset(of: Set(types)))
+        precondition(!IPAPickerMode.open.asCopy && IPAPickerMode.copy.asCopy)
+        precondition(IPAPickerMode.copy.contentTypes == types)
+        precondition(IPAPickerMode.folder.contentTypes == [.folder] && !IPAPickerMode.folder.asCopy)
+
+        let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: folder) }
+        let grant = IPAFolder(folder)
+        let empty = try grant.files()
+        precondition(empty.isEmpty)
+        let data = Data("selected file".utf8)
+        let subdirectory = folder.appendingPathComponent("not-a-file.ipa", isDirectory: true)
+        try fm.createDirectory(at: subdirectory, withIntermediateDirectories: false)
+        try data.write(to: subdirectory.appendingPathComponent("nested.ipa"))
+        for file in ["App10.IpA", "App2.ipa", "Test.ipa.zip", ".hidden.ipa", "demo.tipa", "note.txt"] {
+            try data.write(to: folder.appendingPathComponent(file))
+        }
+        try fm.createSymbolicLink(at: folder.appendingPathComponent("link.ipa"),
+                                  withDestinationURL: folder.appendingPathComponent("App2.ipa"))
+        let files = try grant.files()
+        precondition(files.map { $0.lastPathComponent } == ["App2.ipa", "App10.IpA"])
+        let imported = try ImportedIPA(source: files[0], pickerCopy: IPAPickerMode.open.asCopy)
+        defer { imported.discard() }
+        let copy = try Data(contentsOf: imported.url)
+        let source = try Data(contentsOf: files[0])
+        precondition(imported.url != files[0] && copy == data && source == data)
+        print("Picker types, copy modes, folder filtering and original file preservation OK")
+    }
+
     static func importTests() throws {
         let folder = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -87,8 +123,11 @@ struct TargetTests {
         let wrongType = folder.appendingPathComponent("wrong.zip")
         try original.write(to: wrongType)
         for invalid in [URL(string: "https://example.invalid/app.ipa")!, source, empty, directory, wrongType, link] {
-            precondition((try? ImportedIPA(source: invalid, pickerCopy: false)) == nil)
+            for mode in [IPAPickerMode.open, .copy] {
+                precondition((try? ImportedIPA(source: invalid, pickerCopy: mode.asCopy)) == nil)
+            }
         }
+        precondition(fm.fileExists(atPath: wrongType.path))
         let remaining = try fm.contentsOfDirectory(atPath: IPAJob.scratch.path).sorted()
         precondition(remaining == previous && fm.fileExists(atPath: first.url.path))
 
@@ -184,6 +223,7 @@ struct TargetTests {
 
     static func main() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        try pickerTests()
         try importTests()
         let manifest = try ComponentManifest.load()
         let invalid = root.appendingPathComponent("bad-components")

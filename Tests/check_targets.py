@@ -38,7 +38,8 @@ def check(work):
     run(*swift, '-I', work, '-import-objc-header', 'Native/ELBridge.h', 'App/ArchiveIO.swift',
         'App/IPAJob.swift', 'Tests/targets.swift', '-o', work / 'targets.o')
     run('xcrun', 'swiftc', *objects, work / 'zip.o', work / 'targets.o',
-        '-lz', '-lcompression', '-lc++', '-framework', 'Foundation', '-o', work / 'targets')
+        '-lz', '-lcompression', '-lc++', '-framework', 'Foundation', '-framework', 'UniformTypeIdentifiers',
+        '-o', work / 'targets')
     for name in ['Components.xz', 'Components.json']:
         shutil.copyfile(ROOT / 'Resources' / name, work / name)
     run(work / 'targets', work)

@@ -4,9 +4,9 @@
 
 本项目参考并复用了 [Encore-Lite](https://github.com/px86-dev/Encore-Lite) 的核心代码，主要沿用 `makeStandalone` 的独立导出流程。原项目提供从已安装应用导出 IPA 的能力。这里将输入改为本地文件，让未越狱设备也能直接完成处理。项目由社区独立维护。
 
-[0.1.3 Beta 2 更新日志](CHANGELOG.md) · 同步 Encore-Lite 0.6.12，新增 iOS 15 专用版，调整工具签名以排查 TrollStore 下选取 IPA 无响应的问题。
+[0.1.3 Beta 3 更新日志](CHANGELOG.md) · 针对 TrollStore 下 IPA 灰色不可选的问题，放宽文件选择器过滤范围，新增从文件夹选取。兼容组件沿用 Encore-Lite 0.6.12。
 
-| 设备系统 | [Beta 2 下载](https://github.com/nildeveloper/Encore-Lite-IPA/releases/tag/v0.1.3-beta.2) |
+| 设备系统 | [Beta 3 下载](https://github.com/nildeveloper/Encore-Lite-IPA/releases/tag/v0.1.3-beta.3) |
 | --- | --- |
 | iOS 16.x、17.0～17.3.x | `Encore-Lite-IPA-0.1.3.ipa` |
 | iOS 15.0～15.8.x | `Encore-Lite-IPA-0.1.3-iOS15.ipa` |
@@ -17,10 +17,12 @@
 
 1. 从 [GitHub Releases](https://github.com/nildeveloper/Encore-Lite-IPA/releases) 的 Assets 下载已发布的工具 IPA，或按下方说明自行构建。将工具自签安装到设备，或导入 LiveContainer。
 2. 打开 **Encore IPA**，工具自动读取本机系统符号并选择对应组件。首页显示「本机可用」后即可继续。
-3. 点 **从文件选择 IPA**，选取你有权修改的未加密原始 IPA。也可在「文件」中长按 IPA，选择 **分享 → Encore IPA**。看到文件名和「已导入」后，确认目标版本，点 **处理并导出**，保持应用在前台。
+3. 点 **从文件选择 IPA**，选取你有权修改的未加密原始 IPA。选择器也会显示其他格式，工具只接收扩展名为 `.ipa` 的文件。看到文件名和「已导入」后，确认目标版本，点 **处理并导出**，保持应用在前台。
 4. 点 **将 IPA 和报告存入文件**。例如在 iOS 17.3.1 上处理 `Demo.ipa`，会得到 `Demo-Encore-17.3.1.ipa` 和同名的 `.report.json`。
 
-导入时工具会保留一份临时副本。取消或导入失败时，上一次成功导入的文件仍可继续使用。清理处理缓存会移除副本和未另存的结果。工具不会安装或运行目标应用。**导出后的 IPA 需要另行签名才能安装**，签名和运行环境也会影响实际启动结果。
+**如果 IPA 灰色不可选**，返回首页，点 **从文件夹选取 IPA**，进入对应文件夹并确认选取这个文件夹，再回到工具中点选 IPA。列表只显示当前层的 IPA，不扫描子目录。若系统不允许选取该目录，可在「文件」中长按 IPA，选择 **分享 → Encore IPA**。
+
+如果可以点选但读取失败，也可试 **使用系统副本导入**，让系统先复制文件。导入时工具会保留一份临时副本。取消或导入失败时，上一次成功导入的文件仍可继续使用。清理处理缓存会移除副本和未另存的结果。工具不会安装或运行目标应用。**导出后的 IPA 需要另行签名才能安装**，签名和运行环境也会影响实际启动结果。
 
 ## 支持范围
 
