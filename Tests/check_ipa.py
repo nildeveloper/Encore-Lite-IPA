@@ -53,7 +53,7 @@ def check(ipa):
         for line in libs:
             assert line.strip().startswith(('/System/Library/Frameworks/', '/usr/lib/')), line
         subprocess.run(['codesign', '--verify', '--strict', app], check=True)
-        identity = plistlib.loads(subprocess.check_output(['codesign', '-d', '--entitlements', '-', app]))
+        identity = plistlib.loads(subprocess.check_output(['codesign', '-d', '--entitlements', '-', '--xml', app]))
         assert identity == {'application-identifier': 'TROLLTROLL.' + info['CFBundleIdentifier'],
                             'com.apple.developer.team-identifier': 'TROLLTROLL'}
     print(f'{ipa.name} checked: arm64 iOS {minimum}, {len(libs)} system libraries, resources and signature OK')
