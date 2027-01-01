@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         variant: [standard, ios15]
-    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 25
     steps:
       - name: Check out the selected commit

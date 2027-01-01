@@ -38,8 +38,8 @@ make package
 
 [工作流](../.github/workflows/release.yml) 提供两个入口。
 
-1. **手动验证**。从 Actions 手动运行 `Build Encore IPA`，选择分支或标签及运行器。默认使用 `macos-26`，也可切到 `macos-15-intel` 或 `macos-15`，无需修改工作流。等待项目、常规版七组和 iOS 15 专用版四组模拟用例和 IPA 校验通过。`encore-ipa-standard` 和 `encore-ipa-ios15` 构建产物保留 14 天，手动运行不会发布 Release。
-2. **正式发布**。在 GitHub 的 Releases 页面选择目标提交及匹配的标签，例如 `v0.1.3`。发布后，`release.published` 使用 `macos-15-intel` 构建。测试版可用 `v0.1.3-beta.2`，无需更改 App 版本。构建成功后，单独的上传任务核对摘要，添加 `Encore-Lite-IPA-0.1.3.ipa`、`Encore-Lite-IPA-0.1.3-iOS15.ipa` 及各自的 `.ipa.sha256`。公开的预发布版本也会触发，草稿不会触发。
+1. **手动验证**。从 Actions 手动运行 `Build Encore IPA`，选择分支或标签及运行器。默认使用 `macos-26`，也可切到 `macos-15-intel` 或 `macos-15`，无需修改工作流。常规验证只需运行一次，两个独立任务会在同一种运行器上分别完成常规版七组、iOS 15 专用版四组模拟导出及 IPA 校验。`encore-ipa-standard` 和 `encore-ipa-ios15` 构建产物保留 14 天，手动运行不会发布 Release。
+2. **正式发布**。在 GitHub 的 Releases 页面选择目标提交及匹配的标签，例如 `v0.1.3`。发布后，`release.published` 使用 `macos-26` 构建。测试版可用 `v0.1.3-beta.2`，无需更改 App 版本。构建成功后，单独的上传任务核对摘要，添加 `Encore-Lite-IPA-0.1.3.ipa`、`Encore-Lite-IPA-0.1.3-iOS15.ipa` 及各自的 `.ipa.sha256`。公开的预发布版本也会触发，草稿不会触发。
 
 构建任务仅有仓库读取权限，使用所选运行器自带的 iPhoneOS SDK、仓内 ZIPFoundation 源码与官方 deb。模拟测试使用运行器的原生架构，发布脚本统一生成 iPhone 的 `arm64` 可执行文件并校验成品架构。资源脚本核对软件包摘要后再解包。只有发布附件任务需要 `contents: write`，使用 GitHub 自动提供的令牌，无需个人令牌或 Apple 证书。工作流不会覆盖同名附件。启用不可变发布时，可先手动构建并在发布草稿中附上成品。
 
