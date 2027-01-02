@@ -39,7 +39,9 @@ Processor processor() {
 System::System(uint32_t v) : version(v) {
     NSOperatingSystemVersion os = {(NSInteger)(v >> 16), (NSInteger)((v >> 8) & 255), (NSInteger)(v & 255)};
     const ELSystem *system = ELSystemFor(os);
-    if (!system || !(system->capabilities & ELCapExport) || (system->major == 15 && os.minorVersion > 8))
+    // The 17.7 upstream library is experimental and is not bundled in standalone exports.
+    if (!system || !(system->capabilities & ELCapExport) || (system->major == 15 && os.minorVersion > 8) ||
+        (system->major == 17 && os.minorVersion > 3))
         throw std::runtime_error("独立 IPA 导出仅支持 iOS 15.0～15.8.x、16.x 和 17.0～17.3.x");
     key = system->folder ? system->folder : std::to_string(system->major);
     if (system->byMinor && !system->folder) key += "." + std::to_string(os.minorVersion);

@@ -341,7 +341,7 @@ struct TargetTests {
             }
             print("iOS \(version) -> \(key), \(names.count) embedded files, ZIP verified")
         }
-        for invalid in ["14.8", "15.9", "17.4", "18.0", "26.1", "17.3.1.2", "17..1", "16", "16.+1", "17.0000", "16.256"] {
+        for invalid in ["14.8", "15.9", "17.4", "17.5", "17.6", "17.7", "17.7.12", "18.0", "26.1", "17.3.1.2", "17..1", "16", "16.+1", "17.0000", "16.256"] {
             precondition((try? ExportTarget(version: invalid, device: "a", build: "b")) == nil)
         }
         let failed: [String: Any] = ["available":false, "machine":"test-device", "build":"test-build",

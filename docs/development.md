@@ -2,10 +2,10 @@
 
 ## 首次构建
 
-在项目根目录执行命令。需要 macOS Command Line Tools、Python 3.9 或更新版本，以及 Encore-Lite 0.6.12 的 `iphoneos-arm64` 官方 deb。工具只读取该文件，不会安装 deb。校验值和上游版本固定在 [Upstream.json](../Native/Upstream.json) 中。
+在项目根目录执行命令。需要 macOS Command Line Tools、Python 3.9 或更新版本，以及 Encore-Lite 0.7.1 的 `iphoneos-arm64` 官方 deb。工具只读取该文件，不会安装 deb。校验值和上游版本固定在 [Upstream.json](../Native/Upstream.json) 中。
 
 ```bash
-python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.6.12-official.deb
+python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.7.1-official.deb
 python3 -B Tests/check_project.py
 python3 -B Tests/check_targets.py
 make package
@@ -20,9 +20,9 @@ make package
 
 ## 组件压缩与加载
 
-[上游打包脚本](https://github.com/px86-dev/Encore-Lite/blob/dae3a70bec61d8e1fdb283993b9e9fe43fd3356e/tweak/build.py#L222-L261) 将 deb 的数据打成 `data.tar.xz`。本项目按归档顺序读取所选组件，常规版五套 40 个文件，iOS 15 专用版一套 11 个文件，按文件名将不同版本的同名文件排在一起，写入无压缩 ZIP，再整体压缩为 `Components.xz`。XZ 使用预设 6。常规版采用 12 MiB 字典以复用相邻 iOS 17 主库的相同数据，iOS 15 专用版保持 8 MiB 字典。IPA 本身仍是标准 ZIP。
+[上游打包脚本](https://github.com/px86-dev/Encore-Lite/blob/0eba9f62c9b2c1d74a50001b4d1ec549ecf8c39c/tweak/build.py#L222-L261) 将 deb 的数据打成 `data.tar.xz`。本项目按归档顺序读取所选组件，常规版五套 40 个文件，iOS 15 专用版一套 11 个文件，按文件名将不同版本的同名文件排在一起，写入无压缩 ZIP，再整体压缩为 `Components.xz`。XZ 使用预设 6。常规版采用 16 MiB 字典以复用相邻 iOS 17 主库的相同数据，iOS 15 专用版保持 8 MiB 字典。IPA 本身仍是标准 ZIP。
 
-每次导出时，App 先校验组件包 SHA-256，再用系统 Compression 流式解压到任务目录，核对解压长度。临时 ZIP 常规版约占 50.22 MiB，iOS 15 专用版约占 25.89 MiB，均受 64 MiB 上限约束，ZIPFoundation 仅提取本机对应的目录并校验 CRC。提取结束或失败都会清理临时 ZIP。更新组件后请重新生成 `Components.xz` 和 `Components.json`，切换旧版构建目录时先执行 `make clean`。
+每次导出时，App 先校验组件包 SHA-256，再用系统 Compression 流式解压到任务目录，核对解压长度。临时 ZIP 常规版约占 53.67 MiB，iOS 15 专用版约占 26.46 MiB，均受 64 MiB 上限约束，ZIPFoundation 仅提取本机对应的目录并校验 CRC。提取结束或失败都会清理临时 ZIP。更新组件后请重新生成 `Components.xz` 和 `Components.json`，切换旧版构建目录时先执行 `make clean`。
 
 ## IPA 导入验证
 
@@ -63,7 +63,7 @@ shasum -a 256 -c Encore-Lite-IPA-0.1.3.ipa.sha256
 
 ## 源码边界
 
-上游基线为 [Encore-Lite 0.6.12](https://github.com/px86-dev/Encore-Lite/tree/dae3a70bec61d8e1fdb283993b9e9fe43fd3356e)。原始实现见 [exportApp 与 makeStandalone](https://github.com/px86-dev/Encore-Lite/blob/dae3a70bec61d8e1fdb283993b9e9fe43fd3356e/tweak/patcher/main.mm#L1727-L1870)。
+上游基线为 [Encore-Lite 0.7.1](https://github.com/px86-dev/Encore-Lite/tree/0eba9f62c9b2c1d74a50001b4d1ec549ecf8c39c)。原始实现见 [exportApp 与 makeStandalone](https://github.com/px86-dev/Encore-Lite/blob/0eba9f62c9b2c1d74a50001b4d1ec549ecf8c39c/tweak/patcher/main.mm#L1676-L1848)。
 
 | 位置 | 职责 |
 | --- | --- |

@@ -4,7 +4,7 @@
 
 本项目参考并复用了 [Encore-Lite](https://github.com/px86-dev/Encore-Lite) 的核心代码，主要沿用 `makeStandalone` 的独立导出流程。原项目提供从已安装应用导出 IPA 的能力。这里将输入改为本地文件，让未越狱设备也能直接完成处理。项目由社区独立维护。
 
-[更新日志](CHANGELOG.md) · 应用内统一使用「从文件选择 IPA」，也支持从系统「文件」分享导入。兼容组件沿用 Encore-Lite 0.6.12。
+[更新日志](CHANGELOG.md) · 应用内统一使用「从文件选择 IPA」，也支持从系统「文件」分享导入。当前源码兼容组件同步至 Encore-Lite 0.7.1（已发布的 0.1.3 仍使用 0.6.12）。
 
 | 设备系统 | [0.1.3 正式版下载](https://github.com/nildeveloper/Encore-Lite-IPA/releases/tag/v0.1.3) |
 | --- | --- |
@@ -50,10 +50,10 @@
 
 ### 本地构建
 
-工具版本为 `0.1.3`，常规版最低部署版本为 iOS 16.0，iOS 15 专用版为 15.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.6.12_iphoneos-arm64.deb) 获取 Encore-Lite 0.6.12 的 `iphoneos-arm64` 软件包。
+工具版本为 `0.1.3`，常规版最低部署版本为 iOS 16.0，iOS 15 专用版为 15.0。准备 macOS Command Line Tools、Python 3.9+、Theos 及 `iPhoneOS17.3.1.sdk`。首次构建还需从 [原项目软件源](https://repo.px86.dev/debs/dev.px86.encore-lite_0.7.1_iphoneos-arm64.deb) 获取 Encore-Lite 0.7.1 的 `iphoneos-arm64` 软件包。
 
 ```bash
-python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.6.12-official.deb
+python3 -B Tools/prepare_assets.py --deb /path/to/encore-lite-0.7.1-official.deb
 make package
 ```
 

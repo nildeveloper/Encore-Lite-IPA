@@ -21,9 +21,9 @@ LEGACY = ('libswiftObservation.dylib', 'libswiftSynchronization.dylib', 'ImagePl
 
 
 def write_components(path, items, variant):
-    # Adjacent iOS 17 libraries are each just over 8 MiB in 0.6.12.
-    # Keep one whole previous library in range, without raising memory use on iOS 15.
-    dictionary = (12 if variant == 'standard' else 8) << 20
+    # Encore-Lite 0.7.1 grows the adjacent iOS 17 libraries to about 9 MiB.
+    # A 16 MiB dictionary keeps the standard package within its 6 MiB budget; iOS 15 stays at 8 MiB.
+    dictionary = (16 if variant == 'standard' else 8) << 20
     raw = io.BytesIO()
     with ZipFile(raw, 'w') as archive:
         for name in sorted(items, key=lambda n: (n.rsplit('/', 1)[-1], n)):
