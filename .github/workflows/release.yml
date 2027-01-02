@@ -42,7 +42,7 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           curl --fail --silent --show-error --location --retry 3 --max-time 120 --proto '=https' \
-            https://repo.px86.dev/debs/dev.px86.encore-lite_0.6.12_iphoneos-arm64.deb \
+            https://repo.px86.dev/debs/dev.px86.encore-lite_0.7.1_iphoneos-arm64.deb \
             -o "$RUNNER_TEMP/encore.deb"
           python3 -B Tools/prepare_assets.py --variant "${{ matrix.variant }}" --deb "$RUNNER_TEMP/encore.deb"
 

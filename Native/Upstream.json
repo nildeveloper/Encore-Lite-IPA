@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/px86-dev/Encore-Lite",
-  "revision": "dae3a70bec61d8e1fdb283993b9e9fe43fd3356e",
-  "release": "0.6.12",
-  "deb_sha256": "cdc58cfb6a85360e5222405ed895deaa1094994d00fadd22404475c8f390961f",
+  "revision": "0eba9f62c9b2c1d74a50001b4d1ec549ecf8c39c",
+  "release": "0.7.1",
+  "deb_sha256": "0f63f018b39b669918b378af312781865c8c051652e23c027193c969aaf96108",
   "core_source": "tweak/patcher",
   "upstream_core_sha256": {
     "bytes.h": "ab60a2b26dcc38dbe2c1d925bf5810fd9d5480a1cfc7d7894152afc7e0c203aa",
@@ -19,10 +19,10 @@
   },
   "official_sha256": {
     "Bundle.inc": "e2e39aefcc60ba1395f8a244771d3b7732d53bf09d9201d89ac96b23faff7684",
-    "System.h": "ca685e629576ebcac488fa76bb17a2dc5abb2ecff95f28062ef52a37fece8542",
+    "System.h": "b6eb6bedfcfbccc740ab96eb0db63a9495a81d5979f3797d4f61100828aa8914",
     "SystemVersion.h": "51b37a9f7e53fb4e18887a851a67e89bf71cc51f2bc5765352a97dad3c6cdebc",
     "ios15/system.h": "b4b1cfbe76367c175ff08fb382a65a8e2617a4139f755d1b9c9730a6a7333e33",
     "ios16/system.h": "4dbfbc2f89c0d3c03b37e95c44e53780c42be6baa8fd26fa4c83f1c3fc1fc702",
-    "ios17/system.h": "80a60c4c7499db2fcacc4abcd49b9988dc1593ce935747e40dfa18136a53c444"
+    "ios17/system.h": "5e6d6b146996f79f316dd532c9e24402d9f7c756880c7f531391442cccfb776c"
   }
 }
